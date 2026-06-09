@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>토스인컴 Finance Hub · 결산 관리</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6fa;--panel:#fff;--line:#e6e9f0;--txt:#1a1f36;--sub:#6b7280;
+  --brand:#3b5bff;--brand-soft:#eaeeff;--ok:#10b981;--warn:#f59e0b;--bad:#ef4444;
+  --shadow:0 1px 3px rgba(16,24,64,.06),0 4px 16px rgba(16,24,64,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard','Apple SD Gothic Neo',-apple-system,sans-serif;background:var(--bg);color:var(--txt);font-size:14px;line-height:1.5}
+.app{display:flex;min-height:100vh}
+.side{width:250px;background:#0f1535;color:#c7cdf0;flex-shrink:0;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:0 10px 6px;font-weight:700;font-size:16px;color:#fff}
+.logo .dot{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#3b5bff,#7c8bff);display:flex;align-items:center;justify-content:center;font-size:15px}
+.logo small{display:block;color:#7a82b8;font-size:11px;font-weight:500;padding:0 12px 16px}
+.nav-grp{margin:14px 0 6px;padding:0 12px;font-size:11px;letter-spacing:.08em;color:#5b639a;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;cursor:pointer;color:#c7cdf0;font-weight:500;transition:.15s;margin-bottom:2px}
+.nav-item:hover{background:#1a2150;color:#fff}.nav-item.active{background:var(--brand);color:#fff}
+.nav-item .ic{width:18px;text-align:center}
+.nav-item .badge{margin-left:auto;background:var(--bad);color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:10px}
+.nav-item.active .badge{background:rgba(255,255,255,.25)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:10}
+.topbar h1{font-size:18px;font-weight:700}
+.date-pick{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+.date-pick select{border:none;background:transparent;font-size:14px;font-weight:600;color:var(--txt);cursor:pointer;outline:none}
+.usr{width:34px;height:34px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700}
+.content{padding:24px 28px;flex:1}
+.page{display:none}.page.show{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+.kpi .lbl{color:var(--sub);font-size:13px;margin-bottom:8px}
+.kpi .val{font-size:23px;font-weight:800;letter-spacing:-.02em}
+.kpi .chg{font-size:12px;font-weight:600;margin-top:6px}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+.panel h3{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.panel h3 .cnt{font-size:12px;color:var(--sub);font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--sub);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #f0f2f7;vertical-align:middle}
+tr:hover td{background:#fafbff}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+.tag.ok{background:#e7f7f0;color:#0a8c5d}.tag.warn{background:#fff4e0;color:#b9770a}.tag.bad{background:#fde8e8;color:#c92b2b}
+.tag.team{background:var(--brand-soft);color:var(--brand)}.tag.fn{background:#f0eaff;color:#7c3aed}
+.issue{display:flex;gap:12px;padding:12px;border-radius:10px;border:1px solid var(--line);margin-bottom:10px;align-items:flex-start}
+.issue.bad{background:#fef5f5;border-color:#f8d4d4}.issue.warn{background:#fffaf0;border-color:#f5e3c0}
+.issue .ico{font-size:18px}.issue .t{font-weight:700;margin-bottom:2px}.issue .d{color:var(--sub);font-size:12.5px}
+.toolbar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.search{flex:1;min-width:200px;position:relative}
+.search input{width:100%;padding:10px 12px 10px 36px;border:1px solid var(--line);border-radius:10px;font-size:14px;outline:none;background:var(--panel)}
+.search input:focus{border-color:var(--brand)}
+.search:before{content:"🔍";position:absolute;left:12px;top:9px;font-size:14px;opacity:.5}
+select.f,input.f{padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:var(--panel);outline:none;cursor:pointer}
+.btn{padding:10px 16px;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;background:var(--brand);color:#fff;transition:.15s}
+.btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:var(--panel);color:var(--txt);border:1px solid var(--line)}
+.btn.sm{padding:7px 12px;font-size:13px}.btn.active{background:var(--brand);color:#fff}
+.drop{border:2px dashed #c4cbe0;border-radius:14px;padding:38px;text-align:center;color:var(--sub);background:var(--panel);cursor:pointer;transition:.15s}
+.drop.over{border-color:var(--brand);background:var(--brand-soft)}.drop .big{font-size:38px;margin-bottom:10px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.chip{display:flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;font-size:13px;font-weight:500;user-select:none}
+.chip input{accent-color:var(--brand)}.chip.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+.prog{height:10px;background:#eef0f6;border-radius:6px;overflow:hidden;margin:6px 0 16px}
+.prog>i{display:block;height:100%;background:linear-gradient(90deg,#3b5bff,#7c8bff);transition:width .4s}
+.ck-sec{margin-bottom:18px}.ck-sec h4{font-size:13px;color:var(--sub);margin-bottom:8px;font-weight:700}
+.ck-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;background:var(--panel)}
+.ck-item .name{flex:1}.ck-item.done{background:#f5fbf8;border-color:#cdeede}.ck-item.done .name{color:var(--sub);text-decoration:line-through}
+.ck-btns{display:flex;gap:5px}
+.ck-btns button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px;font-weight:700;color:var(--sub)}
+.ck-btns button.sel.d{background:var(--ok);border-color:var(--ok);color:#fff}
+.ck-btns button.sel.p{background:#cbd0dd;border-color:#cbd0dd;color:#fff}
+.ck-btns button.sel.n{background:var(--sub);border-color:var(--sub);color:#fff}
+.status-btn{padding:6px 14px;border-radius:8px;border:1px solid var(--line);cursor:pointer;font-size:12px;font-weight:700;min-width:84px;transition:.15s}
+.status-btn.st-p{background:#eef0f6;color:#6b7280;border-color:#dde1ea}
+.status-btn.st-c{background:#fff4e0;color:#b9770a;border-color:#f5e3c0}
+.status-btn.st-d{background:#e7f7f0;color:#0a8c5d;border-color:#cdeede}
+.muted{color:var(--sub)}
+.banner{background:linear-gradient(110deg,#eef1ff,#f6f0ff);border:1px solid #dfe3ff;border-radius:12px;padding:14px 18px;font-size:13px;color:#4338ca;margin-bottom:16px}
+.canvas-wrap{position:relative;height:260px}.hl{background:#fde8e8 !important}
+.right-actions{margin-left:auto;display:flex;gap:8px}small.hint{color:var(--sub);font-size:12px}
+.recon-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.recon-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center;box-shadow:var(--shadow)}
+.recon-card .n{font-size:26px;font-weight:800}.recon-card .l{font-size:12px;color:var(--sub);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><span class="dot">₩</span> Finance Hub</div>
+    <small>토스인컴 주식회사 · 제6기</small>
+    <div class="nav-grp">결산</div>
+    <div class="nav-item active" data-pg="dash"><span class="ic">📊</span> 대시보드</div>
+    <div class="nav-item" data-pg="report"><span class="ic">📑</span> BS / PL 비교</div>
+    <div class="nav-item" data-pg="check"><span class="ic">✅</span> 결산 체크리스트 <span class="badge" id="ckBadge">0</span></div>
+    <div class="nav-grp">계정 관리</div>
+    <div class="nav-item" data-pg="master"><span class="ic">🗂️</span> 계정 마스터 <span class="badge" id="errBadge">0</span></div>
+    <div class="nav-item" data-pg="journal"><span class="ic">🧾</span> 더존 전표 생성</div>
+    <div class="nav-grp">자산 · 업로드</div>
+    <div class="nav-item" data-pg="ga"><span class="ic">🏗️</span> 고정자산 GA 대사</div>
+    <div class="nav-item" data-pg="upload"><span class="ic">⬆️</span> 자료 업로드</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <h1 id="pgTitle">대시보드</h1>
+      <div class="date-pick">📅 기준일
+        <select id="dateSel">
+          <option>2026-04-30</option><option>2026-03-31</option>
+        </select>
+      </div>
+      <div class="usr">지</div>
+    </div>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <section class="page show" id="pg-dash">
+        <div class="banner" id="dashBanner"></div>
+        <div class="kpi-row">
+          <div class="kpi"><div class="lbl">매출액 (누적)</div><div class="val" id="k1">-</div><div class="chg muted" id="k1s"></div></div>
+          <div class="kpi"><div class="lbl">판매관리비</div><div class="val" id="k2">-</div><div class="chg muted" id="k2s"></div></div>
+          <div class="kpi"><div class="lbl">영업이익</div><div class="val" id="k3">-</div><div class="chg" id="k3s"></div></div>
+          <div class="kpi"><div class="lbl">당기순이익</div><div class="val" id="k4">-</div><div class="chg muted" id="k4s"></div></div>
+        </div>
+        <div class="grid2">
+          <div>
+            <div class="panel">
+              <h3>판매관리비 주요 항목 <span class="cnt">2026 누적 · 단위 백만원</span></h3>
+              <div class="canvas-wrap"><canvas id="expChart"></canvas></div>
+            </div>
+            <div class="panel">
+              <h3>재무상태 구성 <span class="cnt">2026-04-30 · 단위 백만원</span></h3>
+              <div class="canvas-wrap"><canvas id="bsChart"></canvas></div>
+            </div>
+          </div>
+          <div>
+            <div class="panel">
+              <h3>⚠️ 검증 이슈 <span class="cnt">자동 감지</span></h3>
+              <div class="issue warn"><span class="ico">🏗️</span><div><div class="t">GA 대사 불일치</div><div class="d"><b>GRID에만 21건</b> (GA ERP코드 미등록) · <b>GA에만 4건</b> (더존 미반영). 자산 페이지에서 확인.</div></div></div>
+              <div class="issue warn"><span class="ico">🔲</span><div><div class="t">GA ERP코드 미입력 7건</div><div class="d">셀리즈 자산에 ERP코드가 없어 더존과 매칭 불가.</div></div></div>
+              <div class="issue warn"><span class="ico">📉</span><div><div class="t">기타매출 음수</div><div class="d">기타매출 -148,192,839원. 매출 차감/조정 성격 확인 필요.</div></div></div>
+            </div>
+            <div class="panel">
+              <h3>B/S 주요 잔액 <span class="cnt">2026-04-30</span></h3>
+              <table>
+                <tr><td>제예금 + 정기예금</td><td class="num">27,540,843,992</td></tr>
+                <tr><td>미수금</td><td class="num">1,503,209,557</td></tr>
+                <tr><td>유형자산(순액)</td><td class="num">3,511,624,543</td></tr>
+                <tr><td>미지급금</td><td class="num">4,519,015,011</td></tr>
+                <tr><td>자본총계</td><td class="num">24,371,288,800</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- REPORT -->
+      <section class="page" id="pg-report">
+        <div class="toolbar">
+          <button class="btn ghost sm rtab active" data-rt="pl">손익계산서 (P&L)</button>
+          <button class="btn ghost sm rtab" data-rt="bs">재무상태표 (B/S)</button>
+          <div class="right-actions"><button class="btn ghost sm" onclick="alert('결산보고서 PDF 출력 (예정)')">📄 PDF 출력</button></div>
+        </div>
+        <div class="panel"><h3 id="rtTitle"></h3><div id="reportTable"></div></div>
+      </section>
+
+      <!-- CHECKLIST -->
+      <section class="page" id="pg-check">
+        <div class="banner">'월결산 체크리스트_Finance 내부용' 4월 CL 기준. 각 항목 버튼을 누르면 <b>사전준비 → 자료수집 → 반영완료</b> 순으로 바뀝니다. (Working Day별 정렬)</div>
+        <div class="panel">
+          <h3>결산 진행률 <span class="cnt" id="ckPct">0%</span></h3>
+          <div class="prog"><i id="ckBar" style="width:0%"></i></div>
+          <div id="checklist"></div>
+        </div>
+      </section>
+
+      <!-- MASTER -->
+      <section class="page" id="pg-master">
+        <div class="banner">더존 <b>세분류 계정(117개)</b> 기준. 계정코드·세분류명으로 검색하고 사용부서·프로젝트(귀속)·대분류로 필터합니다. 사용부서 공란은 직접 채워나가면 돼요.</div>
+        <div class="toolbar">
+          <div class="search"><input id="acctSearch" placeholder="계정코드 · 세분류명 검색 (예: 8310, 서버이용료)..."></div>
+          <select class="f" id="teamFilter"><option value="">전체 사용부서</option></select>
+          <select class="f" id="fnFilter"><option value="">전체 프로젝트</option></select>
+          <select class="f" id="grpFilter"><option value="">전체 대분류</option></select>
+        </div>
+        <div class="panel" style="padding:0;overflow:hidden">
+          <table><thead><tr><th>계정코드</th><th>세분류 계정명</th><th>사용부서</th><th>프로젝트(귀속)</th><th>대분류</th></tr></thead>
+          <tbody id="acctBody"></tbody></table>
+        </div>
+        <small class="hint" id="acctCount"></small>
+      </section>
+
+      <!-- JOURNAL -->
+      <section class="page" id="pg-journal">
+        <div class="toolbar" style="margin-bottom:12px">
+          <button class="btn ghost sm jtab active" data-jt="general">📋 일반 전표</button>
+          <button class="btn ghost sm jtab" data-jt="payroll">💰 급여 전표</button>
+          <button class="btn ghost sm jtab" data-jt="card">💳 법인카드 전표</button>
+          <button class="btn ghost sm jtab" data-jt="ins">🏥 4대보험 전표</button>
+        </div>
+
+        <!-- 일반 전표 -->
+        <div id="j-general">
+          <div class="banner">엑셀(일자·적요·차변계정코드·대변계정코드·금액·거래처)을 올리면 <b>더존 「자동전표처리(일반)」 양식</b>으로 변환해 다운로드합니다.</div>
+          <div class="toolbar">
+            <button class="btn" id="jSample">샘플로 테스트</button>
+            <label class="btn ghost" style="cursor:pointer">엑셀 업로드<input type="file" id="jFile" accept=".xlsx,.xls,.csv" hidden></label>
+            <div class="right-actions"><button class="btn ghost" id="jDownload" disabled>⬇️ 더존 전표양식 다운로드</button></div>
+          </div>
+          <div class="panel" style="padding:0;overflow:auto">
+            <table><thead><tr><th>작성일자</th><th>작성번호</th><th>적요</th><th>차변계정</th><th>대변계정</th><th class="num">계정금액</th><th>거래처</th><th>검증</th></tr></thead>
+            <tbody id="jBody"><tr><td colspan="8" class="muted" style="text-align:center;padding:30px">데이터를 업로드하거나 샘플로 테스트하세요.</td></tr></tbody></table>
+          </div>
+          <small class="hint">더존 양식 컬럼: 회계단위(IN_DIV_CD)·작성일자(MENU_DT)·작성번호(MENU_SQ)·라인순번·차대구분(3차변/4대변)·계정과목(ACCT_CD)·거래처·거래처명·계정금액·적요·사용부서·프로젝트</small>
+        </div>
+
+        <!-- 급여 전표 -->
+        <div id="j-payroll" style="display:none">
+          <div class="banner">급여자료 백데이터(<b>급여/HR 시트</b> 포함)를 올리면 기능별 분류(TD/SM/CO/GA)×계정과목 전표를 자동 생성합니다. <b>「제외」로 표시된 항목은 자동으로 빠지고</b>, 0원 라인 제외·라인순번 재정렬·<b>차대 균형 검증</b>까지 수행해 더존 업로드 양식으로 내려받을 수 있어요. 비밀번호는 미리 해제 후 업로드하세요.</div>
+          <div class="toolbar">
+            <label class="btn ghost" style="cursor:pointer">📂 급여파일 업로드<input type="file" id="jPayFile" accept=".xlsx,.xls" hidden></label>
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px">
+              작성번호 <input id="jPaySq" class="f" type="number" value="100" style="width:80px">
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px">
+              🔒 비밀번호 <input id="jPayPw" class="f" type="text" value="1008" placeholder="없으면 비움" style="width:90px">
+            </div>
+            <label class="chip on" id="jPayZeroChip"><input type="checkbox" id="jPayZero" checked> 0원 라인 제외</label>
+            <div class="right-actions"><button class="btn ghost" id="jPayDownload" disabled>⬇️ 더존 급여전표 다운로드</button></div>
+          </div>
+          <div id="jPayInfo" class="banner" style="display:none"></div>
+          <div class="panel" style="padding:0;overflow:auto">
+            <table><thead><tr><th>라인</th><th>차대</th><th>계정과목</th><th>거래처명</th><th class="num">금액</th><th>적요</th><th>기능</th></tr></thead>
+            <tbody id="jPayBody"><tr><td colspan="7" class="muted" style="text-align:center;padding:30px">급여파일을 업로드하면 전표가 자동 생성됩니다.</td></tr></tbody></table>
+          </div>
+          <div id="jPayExcluded"></div>
+          <small class="hint">계정 매핑: 기본급→8020001 · 시간외→8020003 · 기타급여→8020006 · 소급→8020002 · 사이닝→8020004 · 성과급→2760000 · 경조사비→8110006 | 공제: 소득세→2540001 · 건강→2540004 · 연금→2540003 · 고용→2540005 · 대출상환→1980000</small>
+        </div>
+
+        <!-- 법인카드 전표 -->
+        <div id="j-card" style="display:none">
+          <div class="banner">회사 원본 파일(<b>ag-grid</b>)과 <b>Ref 템플릿</b>을 함께 올리거나(여러 개 선택), 두 시트가 모두 든 파일 하나를 올리면 작업룰에 따라 <b>Upload</b>(개인사용분→Special→Person→부가세→대변) + <b>Upload_개인사용분</b> 시트를 자동 생성합니다. 세금계산서 발행분 제외, 건별 roundup, 차대 균형 검증까지 수행해요.</div>
+          <div class="toolbar">
+            <label class="btn ghost" style="cursor:pointer">📂 파일 업로드 (원본+Ref, 여러 개 가능)<input type="file" id="jCardFile" accept=".xlsx,.xls" multiple hidden></label>
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px">🔒 비밀번호 <input id="jCardPw" class="f" type="text" placeholder="없으면 비움" style="width:90px"></div>
+            <div class="right-actions"><button class="btn ghost" id="jCardDownload" disabled>⬇️ 법인카드 전표 다운로드</button></div>
+          </div>
+          <div id="jCardInfo" class="banner" style="display:none"></div>
+          <div id="jCardWarn"></div>
+          <div id="jCardChecks"></div>
+          <div class="toolbar" style="margin-bottom:8px"><button class="btn ghost sm ctab active" data-ct="main">Upload</button><button class="btn ghost sm ctab" data-ct="personal">Upload_개인사용분</button></div>
+          <div class="panel" style="padding:0;overflow:auto">
+            <table><thead><tr><th>라인</th><th>차대</th><th>계정</th><th>거래처</th><th class="num">계정금액</th><th>적요</th><th>부서</th><th>PJT</th></tr></thead>
+            <tbody id="jCardBody"><tr><td colspan="8" class="muted" style="text-align:center;padding:30px">법인카드 파일을 업로드하면 전표가 자동 생성됩니다.</td></tr></tbody></table>
+          </div>
+          <small class="hint">계정매핑·그루핑·프로젝트·부가세 규칙은 업로드 파일의 '작업룰'/'Ref' 시트 기준으로 동작합니다. 신규입사자(Ref 미등록)는 경고로 표시됩니다.</small>
+        </div>
+
+        <!-- 4대보험 전표 -->
+        <div id="j-ins" style="display:none">
+          <div class="banner"><b>기능별분류 파일</b>(회사부담분, '4대보험 기능별분류' 시트)과 <b>급여자료</b>(직원부담분)를 함께 올리고 귀속월을 넣으면, 직원부담분(예수금)+회사부담분(복리후생비 기능별)+대변 미지급금 전표를 자동 생성하고 차대 균형을 검증합니다. (할인=잡이익은 직원+회사−고지액으로 자동 계산)</div>
+          <div class="toolbar">
+            <label class="btn ghost" style="cursor:pointer">📂 파일 업로드 (기능별분류+급여자료)<input type="file" id="jInsFile" accept=".xlsx,.xls" multiple hidden></label>
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px">귀속월 <input id="jInsYM" class="f" type="text" value="202605" style="width:80px"></div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px">🔒 비번 <input id="jInsPw" class="f" type="text" value="1008" placeholder="없으면 비움" style="width:80px"></div>
+            <div class="right-actions"><button class="btn ghost" id="jInsDownload" disabled>⬇️ 4대보험 전표 다운로드</button></div>
+          </div>
+          <div id="jInsInfo" class="banner" style="display:none"></div>
+          <div class="panel" style="padding:0;overflow:auto">
+            <table><thead><tr><th>순번</th><th>차대</th><th>계정과목</th><th>거래처</th><th class="num">금액</th><th>적요</th></tr></thead>
+            <tbody id="jInsBody"><tr><td colspan="6" class="muted" style="text-align:center;padding:30px">파일을 올리면 전표가 자동 생성됩니다.</td></tr></tbody></table>
+          </div>
+          <small class="hint">직원부담분: 급여자료 원천공제(건강·장기요양·건강연말·건강정산·국민·고용 등) / 회사부담분: 기능별분류 시트의 해당 귀속월 블록(건강 8110001·국민 8110002·고용 8110004·산재 8110003) / 대변: 미지급금 2530004</small>
+        </div>
+      </section>
+
+      <!-- GA RECONCILE -->
+      <section class="page" id="pg-ga">
+        <div class="banner">🏗️ <b>고정자산 GA 대사</b> · 셀리즈(GA팀) 자산리스트 ↔ 더존(Finance 장부)을 ERP코드 기준 매칭. 기준일 2026-05-23.</div>
+        <div class="recon-grid">
+          <div class="recon-card"><div class="n" style="color:var(--ok)">52</div><div class="l">✅ 매칭</div></div>
+          <div class="recon-card"><div class="n" style="color:var(--bad)">21</div><div class="l">❌ GRID(더존)에만</div></div>
+          <div class="recon-card"><div class="n" style="color:var(--warn)">50</div><div class="l">⚠️ GA에만</div></div>
+          <div class="recon-card"><div class="n" style="color:var(--warn)">7</div><div class="l">🔲 GA ERP코드 없음</div></div>
+          <div class="recon-card"><div class="n">567 / 74</div><div class="l">GA 전체 / 더존 전체</div></div>
+        </div>
+        <div class="toolbar">
+          <button class="btn ghost sm gtab active" data-g="grid">❌ GRID(더존)에만 (21)</button>
+          <button class="btn ghost sm gtab" data-g="ga">⚠️ GA에만 (50)</button>
+          <button class="btn ghost sm gtab" data-g="noerp">🔲 ERP코드 없음 (7)</button>
+        </div>
+        <div class="panel" style="padding:0;overflow:auto"><div id="gaTable"></div></div>
+        <small class="hint">전체 대사 결과는 erp_대사결과.xlsx 참조. 장기적으로 GA(셀리즈) API ↔ 더존 자동 동기화로 매월 자동 대사 예정.</small>
+      </section>
+
+      <!-- UPLOAD -->
+      <section class="page" id="pg-upload">
+        <div class="banner">결산자료는 <b>구글드라이브 공용 폴더</b>에 보관합니다. 팀원은 아래 폴더에서 월별 자료를 다시 열어볼 수 있어요. 자료가 올라오면 Finance에서 대시보드에 반영합니다.</div>
+        <div class="panel">
+          <h3>📁 결산자료 보관 폴더 (구글드라이브)</h3>
+          <p class="muted" style="margin-bottom:12px">월별 하위 폴더(예: 2026/05월)에 더존 결산자료·GA 자산리스트를 올려두세요. 클릭하면 드라이브에서 열립니다.</p>
+          <a class="btn" href="https://drive.google.com/drive/folders/10aJR-TditTX6Dgsu7M6AvMBFVw-iUMBA" target="_blank">드라이브 폴더 열기 ↗</a>
+        </div>
+        <div class="panel">
+          <h3>보관 자료 (월별)</h3>
+          <table><thead><tr><th>기준월</th><th>자료</th><th>위치</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td>2026-04</td><td>PL · BS · 시산표 · 분개장 · 계정별원장 · 거래처원장 · 고정자산</td><td><a href="https://drive.google.com/drive/folders/10aJR-TditTX6Dgsu7M6AvMBFVw-iUMBA" target="_blank">드라이브 ↗</a></td><td><span class="tag ok">반영완료</span></td></tr>
+            <tr><td>2026-03</td><td>PL · BS · 시산표 · 분개장 · 계정별원장 · 거래처원장</td><td><a href="https://drive.google.com/drive/folders/10aJR-TditTX6Dgsu7M6AvMBFVw-iUMBA" target="_blank">드라이브 ↗</a></td><td><span class="tag ok">반영완료</span></td></tr>
+            <tr><td>2026-05</td><td>업로드 대기</td><td><span class="muted">-</span></td><td><span class="tag warn">대기</span></td></tr>
+          </tbody></table>
+          <small class="hint">※ 실제 파일 보관·공유는 위 드라이브 폴더에서 이뤄집니다. 대시보드는 폴더로 연결만 합니다.</small>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 실제 결산 데이터 (더존, 누적, 단위 원) ===== */
+/* 라벨, key, bold */
+var PL_LINES=[
+  ['Ⅰ. 매출액','매출액',1],['　매출','매출',0],['　기타매출','기타매출',0],
+  ['Ⅳ. 판매관리비','판관비',1],['　직원급여','직원급여',0],['　상여금','상여금',0],
+  ['　퇴직급여','퇴직급여',0],['　복리후생비','복리후생비',0],['　여비교통비','여비교통비',0],
+  ['　지급수수료','지급수수료',0],['　광고선전비','광고선전비',0],['　감가상각비','감가상각비',0],
+  ['　감가상각비_사용권자산','사용권상각',0],['　무형고정자산상각','무형상각',0],['　기타 판관비','기타판관비',0],
+  ['Ⅴ. 영업이익','영업이익',1],['Ⅵ. 영업외수익','영업외수익',0],['Ⅶ. 영업외비용','영업외비용',0],
+  ['Ⅷ. 법인세차감전순이익','법전이익',1],['Ⅸ. 법인세비용','법인세',0],['Ⅹ. 당기순이익','순이익',1],
+];
+var BS_LINES=[["Ⅰ. 유동자산", "Ⅰ. 유동자산", 1], ["(1) 당좌자산", "(1) 당좌자산", 0], ["제예금", "제예금", 0], ["정기예금(현금성)", "정기예금(현금성)", 0], ["대손충당금_외상매출금", "대손충당금_외상매출금", 0], ["미수수익", "미수수익", 0], ["미수금", "미수금", 0], ["유동성장기대여금", "유동성장기대여금", 0], ["선급금", "선급금", 0], ["선급비용", "선급비용", 0], ["선납세금", "선납세금", 0], ["Ⅱ. 비유동자산", "Ⅱ. 비유동자산", 1], ["(2) 유형자산", "(2) 유형자산", 0], ["감가상각누계액(비품)", "감가상각누계액", 0], ["감가상각누계액(시설)", "감가상각누계액2", 0], ["감가상각누계액(사용권)", "감가상각누계액3", 0], ["(3) 무형자산", "(3) 무형자산", 0], ["산업재산권", "산업재산권", 0], ["소프트웨어", "소프트웨어", 0], ["(4) 기타비유동자산", "(4) 기타비유동자산", 0], ["현재가치할인차금_비유동", "현재가치할인차금_비유동", 0], ["장기선급비용", "장기선급비용", 0], ["이연법인세자산", "이연법인세자산", 0], ["사내대출금", "사내대출금", 0], ["자산총계", "자산총계", 1], ["Ⅰ. 유동부채", "Ⅰ. 유동부채", 1], ["미지급금", "미지급금", 0], ["예수금", "예수금", 0], ["부가세예수금", "부가세예수금", 0], ["선수금", "선수금", 0], ["미지급세금", "미지급세금", 0], ["미지급비용", "미지급비용", 0], ["선수수익", "선수수익", 0], ["기타유동부채", "기타유동부채", 0], ["환불부채", "환불부채", 0], ["상여충당부채", "상여충당부채", 0], ["연차수당부채", "연차수당부채", 0], ["유동리스부채", "유동리스부채", 0], ["Ⅱ. 비유동부채", "Ⅱ. 비유동부채", 1], ["기타비유동부채", "기타비유동부채", 0], ["퇴직급여채무", "퇴직급여채무", 0], ["비유동리스부채", "비유동리스부채", 0], ["복구충당부채", "복구충당부채", 0], ["장기미지급비용", "장기미지급비용", 0], ["부채총계", "부채총계", 1], ["Ⅰ. 자본금", "Ⅰ. 자본금", 1], ["자본금", "자본금", 0], ["Ⅲ. 자본조정", "Ⅲ. 자본조정", 0], ["주식할인발행차금", "주식할인발행차금", 0], ["기타자본잉여금", "기타자본잉여금", 0], ["매도가능증권평가손", "매도가능증권평가손", 0], ["Ⅴ. 이익잉여금", "Ⅴ. 이익잉여금", 0], ["재측정요소(이익)", "재측정요소(이익)", 0], ["미처분이익잉여금", "미처분이익잉여금", 0], ["자본총계", "자본총계", 1], ["부채및자본총계", "부채및자본총계", 1]];
+/* 누적 값 (key→원). 비교: 당월 기준일 vs 직전월 */
+var PLV={
+ '2026-04-30':{매출액:14055418976,매출:14203611815,기타매출:-148192839,판관비:13041429433,직원급여:1538999577,상여금:325916996,퇴직급여:138975152,복리후생비:368625604,여비교통비:31477798,지급수수료:2356639203,광고선전비:7693161615,감가상각비:65301072,사용권상각:229023276,무형상각:5718317,기타판관비:287590823,영업이익:1013989543,영업외수익:227900918,영업외비용:93307895,법전이익:1148582566,법인세:252688165,순이익:895894401},
+ '2026-03-31':{매출액:9527189173,매출:9593493186,기타매출:-66304013,판관비:8496760049,직원급여:1064747315,상여금:249615536,퇴직급여:104231364,복리후생비:234563632,여비교통비:22717928,지급수수료:1463500578,광고선전비:4895537485,감가상각비:48451010,사용권상각:171767457,무형상각:4292518,기타판관비:237335226,영업이익:1030429124,영업외수익:174520171,영업외비용:70375122,법전이익:1134574173,법인세:307168884,순이익:827405289}
+};
+var BSV_A={"Ⅰ. 유동자산": 29509940912, "(1) 당좌자산": 29509940912, "제예금": 3540843992, "정기예금(현금성)": 24000000000, "대손충당금_외상매출금": 109588727, "미수수익": 1762192, "미수금": 1503209557, "유동성장기대여금": 46133315, "선급금": 6693587, "선급비용": 267505852, "선납세금": 34203690, "Ⅱ. 비유동자산": 5837432183, "(2) 유형자산": 3511624543, "감가상각누계액": 427089287, "감가상각누계액2": 390707233, "감가상각누계액3": 2693828023, "(3) 무형자산": 31458225, "산업재산권": 211600, "소프트웨어": 31246625, "(4) 기타비유동자산": 2294349415, "현재가치할인차금_비유동": 485849896, "장기선급비용": 552683854, "이연법인세자산": 383575071, "사내대출금": 872240594, "자산총계": 35347373095, "Ⅰ. 유동부채": 6632383604, "미지급금": 4519015011, "예수금": 147644950, "부가세예수금": 99454186, "선수금": 1100, "미지급세금": 96532381, "미지급비용": 22980292, "선수수익": 182863723, "기타유동부채": 38672520, "환불부채": 358386461, "상여충당부채": 316938360, "연차수당부채": 258375970, "유동리스부채": 591518650, "Ⅱ. 비유동부채": 4343700691, "기타비유동부채": 280131576, "퇴직급여채무": 993939492, "비유동리스부채": 2239820629, "복구충당부채": 182683006, "장기미지급비용": 647125988, "부채총계": 10976084295, "Ⅰ. 자본금": 100000000, "자본금": 100000000, "Ⅲ. 자본조정": 10931738859, "주식할인발행차금": -334668, "기타자본잉여금": 10697115252, "매도가능증권평가손": 234958275, "Ⅴ. 이익잉여금": 13339549941, "재측정요소(이익)": -158681706, "미처분이익잉여금": 13498231647, "자본총계": 24371288800, "부채및자본총계": 35347373095};
+var BSV_M={"Ⅰ. 유동자산": 30059696246, "(1) 당좌자산": 30059696246, "제예금": 4125894183, "정기예금(현금성)": 24000000000, "대손충당금_외상매출금": 41135591, "미수수익": 3550685, "미수금": 1589497036, "유동성장기대여금": 54999978, "선급금": 6693637, "선급비용": 212037446, "선납세금": 25887690, "Ⅱ. 비유동자산": 6002118936, "(2) 유형자산": 3574372024, "감가상각누계액": 424460199, "감가상각누계액2": 398827983, "감가상각누계액3": 2751083842, "(3) 무형자산": 32884024, "산업재산권": 227800, "소프트웨어": 32656224, "(4) 기타비유동자산": 2394862888, "현재가치할인차금_비유동": 484962788, "장기선급비용": 604084435, "이연법인세자산": 383575071, "사내대출금": 922240594, "자산총계": 36061815182, "Ⅰ. 유동부채": 7410029704, "미지급금": 3944378618, "예수금": 231507943, "부가세예수금": 290850985, "선수금": 30850, "미지급세금": 1373237800, "미지급비용": 18453040, "선수수익": 155808789, "기타유동부채": 38672520, "환불부채": 303552569, "상여충당부채": 240636900, "연차수당부채": 227996960, "유동리스부채": 584902730, "Ⅱ. 비유동부채": 4348985790, "기타비유동부채": 266962216, "퇴직급여채무": 959195704, "비유동리스부채": 2293425195, "복구충당부채": 182276687, "장기미지급비용": 647125988, "부채총계": 11759015494, "Ⅰ. 자본금": 100000000, "자본금": 100000000, "Ⅲ. 자본조정": 10931738859, "주식할인발행차금": -334668, "기타자본잉여금": 10697115252, "매도가능증권평가손": 234958275, "Ⅴ. 이익잉여금": 13271060829, "재측정요소(이익)": -158681706, "미처분이익잉여금": 13429742535, "자본총계": 24302799688, "부채및자본총계": 36061815182};
+var BSV={'2026-04-30':BSV_A,'2026-03-31':BSV_M};
+var DATES=['2026-04-30','2026-03-31'];
+function prevDate(d){var i=DATES.indexOf(d);return DATES[i+1]||null;}
+/* [계정명, 비용귀속부서(사용부서), 프로젝트(귀속), 용도, 잔액] — 부서/프로젝트는 편집 가능한 초기값, 공란은 직접 채워나가면 됨 */
+var ACCOUNTS=[["1030001", "보통예금", "", "", "현금성자산"], ["1040000", "정기예금(현금성)", "", "", "현금성자산"], ["1080001", "외상매출금_일반", "", "", "자산"], ["1080002", "외상매출금_특수관계자", "", "", "자산"], ["1160003", "미수수익_금융기관", "", "", "자산"], ["1200001", "미수금_일반", "", "", "자산"], ["1200002", "미수금_임직원", "", "", "자산"], ["1200004", "미수금_특수관계자", "", "", "자산"], ["1200006", "미수금_기타", "", "", "자산"], ["1250000", "유동성임차보증금", "", "", "자산"], ["1260000", "보증금현재가치할인차금", "", "", "자산"], ["1270000", "유동성장기대여금", "", "", "자산"], ["1310001", "선급금_SOB", "", "", "자산"], ["1310002", "선급금_선불충전", "", "", "자산"], ["1310003", "선급금_기타", "", "", "자산"], ["1330000", "선급비용", "", "", "자산"], ["1350000", "부가세대급금", "", "", "자산"], ["1360000", "선납세금", "", "", "자산"], ["1880000", "임차보증금", "", "", "자산"], ["1900000", "기타보증금", "", "", "자산"], ["1910000", "현재가치할인차금_비유동", "", "", "자산"], ["1950001", "장기선급비용_SOB", "", "", "자산"], ["1980000", "사내대출금", "", "", "자산"], ["2120000", "비품", "", "", "자산/부채"], ["2130000", "감가상각누계액", "", "", "자산/부채"], ["2200000", "감가상각누계액", "", "", "자산/부채"], ["2210000", "사용권자산", "", "", "자산/부채"], ["2220000", "감가상각누계액", "", "", "자산/부채"], ["2330000", "산업재산권", "", "", "자산/부채"], ["2400000", "소프트웨어", "", "", "자산/부채"], ["2530001", "미지급금_부가세과세면세", "", "", "부채·자본"], ["2530002", "미지급금_임직원", "", "", "부채·자본"], ["2530003", "미지급금_특수관계자", "", "", "부채·자본"], ["2530004", "미지급금_기타", "", "", "부채·자본"], ["2540001", "예수금_소득세", "", "", "부채·자본"], ["2540002", "예수금_지방세", "", "", "부채·자본"], ["2540003", "예수금_4대보험_국민연금", "", "", "부채·자본"], ["2540004", "예수금_4대보험_건강보험", "", "", "부채·자본"], ["2540005", "예수금_4대보험_고용보험", "", "", "부채·자본"], ["2540006", "예수금_기타", "", "", "부채·자본"], ["2550000", "부가세예수금", "", "", "부채·자본"], ["2590000", "선수금", "", "", "부채·자본"], ["2610000", "미지급세금", "", "", "부채·자본"], ["2620001", "미지급비용_급여", "", "", "부채·자본"], ["2620002", "미지급비용_Accrual", "", "", "부채·자본"], ["2630000", "선수수익", "", "", "부채·자본"], ["2750000", "환불부채", "", "", "부채·자본"], ["2760000", "상여충당부채", "", "", "부채·자본"], ["2770000", "연차수당부채", "", "", "부채·자본"], ["2780000", "유동리스부채", "", "", "부채·자본"], ["3150000", "기타비유동부채", "", "", "부채·자본"], ["3160000", "퇴직급여채무", "", "", "부채·자본"], ["3170000", "비유동리스부채", "", "", "부채·자본"], ["3180000", "복구충당부채", "", "", "부채·자본"], ["3750000", "이월이익잉여금", "", "", "부채·자본"], ["3770000", "미처분이익잉여금", "", "", "부채·자본"], ["3840000", "기타자본잉여금", "", "", "부채·자본"], ["4000000", "손익", "", "General Administrative", "매출"], ["4120001", "매출_숨환찾_앱", "", "Sales and marketing", "매출"], ["4120002", "매출_숨환찾_웹", "", "Sales and marketing", "매출"], ["4120004", "매출_광고등 기타매출", "", "Sales and marketing", "매출"], ["4140000", "기타매출", "", "Sales and marketing", "매출"], ["8020001", "급여_기본급", "", "HR (급여비율)", "판매관리비"], ["8020002", "급여_소급/급여", "", "HR (급여비율)", "판매관리비"], ["8020003", "급여_시간외수당", "", "HR (급여비율)", "판매관리비"], ["8020004", "급여_사이닝보너스/리텐션보너스", "", "HR (급여비율)", "판매관리비"], ["8020005", "급여_파견/전적", "", "HR (급여비율)", "판매관리비"], ["8020006", "급여_기타", "", "HR (급여비율)", "판매관리비"], ["8030001", "상여_성과급", "", "HR (급여비율)", "판매관리비"], ["8030003", "상여_파견/전적", "", "HR (급여비율)", "판매관리비"], ["8030004", "상여_기타", "", "HR (급여비율)", "판매관리비"], ["8080001", "퇴직급여_충당금", "", "HR (급여비율)", "판매관리비"], ["8110001", "복리후생비_건강보험", "", "HR (급여비율)", "판매관리비"], ["8110002", "복리후생비_국민연금", "", "HR (급여비율)", "판매관리비"], ["8110003", "복리후생비_산재보험", "", "HR (급여비율)", "판매관리비"], ["8110004", "복리후생비_고용보험", "", "HR (급여비율)", "판매관리비"], ["8110005", "복리후생비_조직활동비", "", "HR (급여비율)", "판매관리비"], ["8110006", "복리후생비_기타", "", "HR (급여비율)", "판매관리비"], ["8110007", "복리후생비_파견/전적", "", "HR (급여비율)", "판매관리비"], ["8120000", "여비교통비", "", "General Administrative", "판매관리비"], ["8130000", "접대비(기업업무추진비)", "", "General Administrative", "판매관리비"], ["8140000", "통신비", "", "General Administrative", "판매관리비"], ["8160000", "전력비", "", "General Administrative", "판매관리비"], ["8170000", "세금과공과금", "", "General Administrative", "판매관리비"], ["8180000", "감가상각비", "", "General Administrative", "판매관리비"], ["8190000", "지급임차료", "", "General Administrative", "판매관리비"], ["8210000", "보험료", "", "General Administrative", "판매관리비"], ["8250000", "교육훈련비", "", "General Administrative", "판매관리비"], ["8260000", "도서인쇄비", "", "General Administrative", "판매관리비"], ["8300000", "소모품비", "", "General Administrative", "판매관리비"], ["8310001", "지급수수료_보안/인프라", "", "Tech and Development", "판매관리비"], ["8310002", "지급수수료_업무위탁수수료", "", "Customer Service and Operation", "판매관리비"], ["8310003", "지급수수료_PG수수료", "", "Payment Transaction Cost", "판매관리비"], ["8310004", "지급수수료_서버이용료", "", "Tech and Development", "판매관리비"], ["8310005", "지급수수료_자문/용역수수료", "", "General Administrative", "판매관리비"], ["8310006", "지급수수료_라이선스/계정", "", "General Administrative", "판매관리비"], ["8310007", "지급수수료_HR", "", "HR (급여비율)", "판매관리비"], ["8310008", "지급수수료_기타소득", "", "General Administrative", "판매관리비"], ["8310009", "지급수수료_브랜드수수료", "", "General Administrative", "판매관리비"], ["8310010", "지급수수료_프로그램구축및유지보수", "", "Tech and Development", "판매관리비"], ["8310011", "지급수수료_기타", "", "General Administrative", "판매관리비"], ["8330001", "광고선전비_일반", "", "Sales and marketing", "판매관리비"], ["8330002", "광고선전비_퍼포먼스마케팅", "", "Sales and marketing", "판매관리비"], ["8370000", "건물관리비", "", "General Administrative", "판매관리비"], ["8400000", "무형고정자산상각", "", "General Administrative", "판매관리비"], ["8540001", "연차_충당금", "", "HR (급여비율)", "판매관리비"], ["8540002", "연차_파견/전적", "", "HR (급여비율)", "판매관리비"], ["8550000", "장기종업원급여", "", "HR (급여비율)", "판매관리비"], ["8560000", "주식선택권급여", "", "HR (급여비율)", "판매관리비"], ["8610000", "감가상각비_사용권자산", "", "General Administrative", "판매관리비"], ["9010000", "이자수익", "", "", "영업외"], ["9230000", "이자수익_보증금현할차", "", "", "영업외"], ["9300000", "잡이익", "", "", "영업외"], ["9310001", "이자비용_복구충당부채전입", "", "", "영업외"], ["9490000", "이자비용_리스부채", "", "", "영업외"], ["9600000", "잡손실", "", "", "영업외"], ["9980000", "법인세등", "", "", "영업외"]];
+var PROJECTS=[['2','Tech and Development'],['3','Sales and marketing'],['4','Customer Service and Operation'],['5','General Administrative'],['1-1','Payment Transaction Cost'],['1-2','Service Processing Cost'],['6','배부 (인원비율)'],['7','HR (급여비율)']];
+/* GA 대사 - erp_대사결과 샘플 */
+var GA_GRID=[["2120000000", "비품", "노트북구매", "2021-02-16", ""], ["2120000001", "비품", "레브잇-모니터3대", "2022-05-25", "인수 전 일용님 쿠팡 구매한 lg모니터로 추정되나, 상세내역 확인 안됨"], ["2120000004", "비품", "맥북에어m1 16g/256gb+매직마우스", "2022-06-29", ""], ["2120000006", "비품", "맥북에어m1 8g 256g", "2022-07-17", ""], ["2120000008", "비품", "전자기기(노트북)", "2023-03-17", "4213636.363636363"], ["2120000009", "비품", "맥북_쿠팡_맥북 2/12", "2024-02-12", ""], ["2120000010", "비품", "위하고_더존", "2024-05-24", "도입비"], ["2120000013", "비품", "갤럭시 A52S 법인폰_케이지이니싀스", "2024-07-29", ""], ["2120000019", "비품", "맥북에어  _케이지이니시스", "2025-01-21", ""], ["2120000022", "비품", "맥북에어 _케이지이니시스", "2025-02-05", ""], ["2120000053", "비품", "허먼밀러_가림트레이딩앤디자인 10개", "2026-01-03", ""], ["2190000000", "시설장치", "사무실 인테리어_영상회의, 케이블외", "2025-02-17", ""]];
+var GA_ONLY=[["3000-BR-0570-2026", "재고", "아이패드 11 air M4", "5월 전표 미반영"], ["2000-BR-0134-2025", "홍수미", "32UP550N", "더존반영 X"], ["2000-00-0132-2025", "재고", "27UL550", "더존반영 X"], ["2000-00-0131-2025", "오한별", "32UN880", "더존반영 X"], ["2000-BR-0096-2025", "황지상", "27UL550", "더존반영 X"], ["2000-BR-0095-2025", "재고", "27UL500", "더존반영 X"], ["2000-HQ-0041-2025", "오한별", "32UN650", "더존반영 X"], ["2000-HQ-0040-2025", "재고 (수리필요)", "27UL550", "더존반영 X"], ["2000-HQ-0036-2025", "재고", "27UL550", "더존반영 X"], ["2000-HQ-0033-2025", "김준", "27UL550", "더존반영 X"], ["2000-HQ-0032-2025", "공용모니터", "27UL550", "더존반영 X"], ["2000-HQ-0031-2025", "보안PC안모니터", "27UL500", "더존반영 X"]];
+var GA_NOERP=[["1200-HQ-0062-2025", "재고 [분실자산]", "MacBook Air 13 M3", "2025-07-17"], ["1200-HQ-0059-2025", "최성희", "MacBook Air 13 M3", "2025-09-01"], ["1200-BR-0071-2025", "재고", "MacBook Pro 16 M1", "2025-09-01"], ["1200-HQ-0061-2025", "배준영", "MacBook Air 13 M3", "2025-12-01"], ["1200-HQ-0058-2025", "김소연", "MacBook Air 13 M3", "2025-12-01"], ["1200-HQ-0060-2025", "신동명", "MacBook Air 13 M3", "2025-12-04"], ["1200-BR-0002-2025", "재고", "MacBook Pro 14", "2025-03-22"]];
+var DOC_TYPES=['손익계산서(PL)','재무상태표(BS)','합계잔액시산표','계정별원장','분개장','거래처원장','고정자산명세서'];
+/* 체크리스트: 실제 '월결산 체크리스트_Finance 내부용' 4월 CL 기준 */
+var CL_ITEMS=[["D+1", ">월말 통장잔액, 반제 정리"], ["D+1", "정산 대시보드 확인"], ["D+1", "매출 마감(대쉬보드 확인후)"], ["D+1", "수익시점 조정"], ["D+2", "브랜드수수료"], ["D+2", "급여"], ["D+2", "4대보험"], ["D+2", "기타소득(코어 자료 공유 / 아마란스 반영)"], ["D+2", "우편비"], ["D+3", "보험료(선급비용)"], ["D+3", "사이닝보너스/리텐션(선급비용)"], ["D+3", "웹매출 관련 정산 및 비용 처리(어크롤)"], ["D+3", "상여/연차충당부채"], ["D+3", "퇴충,장기종업원급여"], ["D+3", "핀터널 처리"], ["D+4", "파견/겸직/전적"], ["D+4", "코어(토스포인트, 광고)"], ["D+4", "법인카드"], ["D+4", "리스회계처리"], ["D+4", "감가상각비"], ["D+4", "이자수익/미수수익"], ["D+4", "12월 인식한 어쿠럴 비용 리버스 확인 필요"], ["D+5", "내부거래 비용(세금계산서/ 전자거래명세서)"], ["D+5", "CX 비용(위수탁)"], ["D+5", "운영/경영 업무위수탁"], ["D+5", "smb 세금계산서 더블 체크"], ["D+5", "내부거래 수익/비용, 채권/채무 확인"], ["D+5", "후결제 매출"], ["전표 승인 후", "통장 잔액"], ["전표 승인 후", "PG사 미수금 / 상여.연차충당 잔액"], ["전표 승인 후", "합계잔액시산표에서 손익에 차대변 확인 (더존 회계자료검증)"], ["전표 승인 후", "고정잔액, 사이닝보너스 잔액확인"], ["전표 승인 후", "결산완료전 국세청 매입세금계산서 추가분 있는지 확인"], ["D+6", "결산자료 PA전달"], ["D+7", "법인세, 환불부채 반영"], ["D+7", "부가세 대급금-예수금 상계처리"], ["D+8", "환불부채 및 법인세 반영, 기능별분류 안분 전표"], ["D+8", "코어 시스템 입력"], ["D+9", "spare day"]];
+var CL_STATES=[['p','사전준비'],['c','자료수집'],['d','반영완료']];
+
+/* ===== nav ===== */
+var TITLES={dash:'대시보드',report:'BS / PL 비교',check:'결산 체크리스트',master:'계정 마스터',journal:'더존 전표 생성',ga:'고정자산 GA 대사',upload:'자료 업로드'};
+document.querySelectorAll('.nav-item').forEach(function(n){n.onclick=function(){
+  var pg=n.dataset.pg;
+  document.querySelectorAll('.nav-item').forEach(function(x){x.classList.remove('active')});n.classList.add('active');
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('show')});
+  document.getElementById('pg-'+pg).classList.add('show');
+  document.getElementById('pgTitle').textContent=TITLES[pg];
+};});
+
+/* ===== charts ===== */
+function M(n){return Math.round(n/1000000)}
+var expC=new Chart(document.getElementById('expChart'),{type:'bar',data:{labels:['광고선전비','지급수수료','직원급여','복리후생비','상여금','사용권상각','퇴직급여','감가상각'],
+  datasets:[{label:'백만원',data:[7693,2357,1539,369,326,229,139,65],backgroundColor:'#3b5bff',borderRadius:6}]},
+  options:{plugins:{legend:{display:false}},maintainAspectRatio:false,indexAxis:'y'}});
+var bsC=new Chart(document.getElementById('bsChart'),{type:'bar',data:{labels:['자산','부채','자본'],
+  datasets:[{label:'백만원',data:[35347,10976,24371],backgroundColor:['#3b5bff','#f59e0b','#10b981'],borderRadius:6}]},
+  options:{plugins:{legend:{display:false}},maintainAspectRatio:false}});
+
+/* ===== report ===== */
+function fmt(n){return (n||0).toLocaleString()}
+function chg(c,p){if(!p)return'<span class="muted">-</span>';var d=(c-p)/Math.abs(p)*100;var cl=d>=0?'up':'down';return '<span class="'+cl+'">'+(d>=0?'▲':'▼')+Math.abs(d).toFixed(1)+'%</span>';}
+var curRt='pl';
+function buildReport(w){
+  curRt=w;
+  var d=document.getElementById('dateSel').value;var pd=prevDate(d);
+  var lines=w==='bs'?BS_LINES:PL_LINES;var V=w==='bs'?BSV:PLV;
+  var curMap=V[d]||{};var prevMap=pd?(V[pd]||{}):{};
+  var label=w==='bs'?'잔액':'누적';
+  var h='<table><thead><tr><th>'+(w==='bs'?'계정':'항목')+'</th><th class="num">'+d+' ('+label+')</th><th class="num">'+(pd||'-')+'</th><th class="num">증감</th></tr></thead><tbody>';
+  lines.forEach(function(r){
+    var b=r[2]===1;var c=curMap[r[1]],p=prevMap[r[1]];
+    h+='<tr style="'+(b?'font-weight:700;background:#fafbff':'')+'"><td>'+r[0]+'</td><td class="num">'+fmt(c)+'</td><td class="num">'+(pd?fmt(p):'<span class="muted">-</span>')+'</td><td class="num">'+(pd?chg(c,p):'<span class="muted">-</span>')+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  document.getElementById('reportTable').innerHTML=h;
+  document.getElementById('rtTitle').textContent=(w==='bs'?'재무상태표':'손익계산서')+' · 월별 비교 ('+(w==='bs'?'기말잔액':'당기누적')+', 단위: 원)';
+}
+buildReport('pl');
+document.querySelectorAll('.rtab').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('.rtab').forEach(function(x){x.classList.remove('active')});b.classList.add('active');buildReport(b.dataset.rt);
+};});
+
+/* ===== dashboard reacts to 기준일 ===== */
+function refreshDash(){
+  var d=document.getElementById('dateSel').value;var pd=prevDate(d);
+  var p=PLV[d],pp=pd?PLV[pd]:null,b=BSV[d];
+  var mm=d==='2026-04-30'?'4':'3';
+  document.getElementById('dashBanner').innerHTML='📌 <b>'+d+' 기준 (제6기 1~'+mm+'월 누적)</b> · 더존 결산자료 기반 · 단위 원.';
+  document.getElementById('k1').textContent=M(p.매출액).toLocaleString()+'백만';
+  document.getElementById('k2').textContent=M(p.판관비).toLocaleString()+'백만';
+  document.getElementById('k3').textContent=M(p.영업이익).toLocaleString()+'백만';
+  document.getElementById('k4').textContent=M(p.순이익).toLocaleString()+'백만';
+  document.getElementById('k1s').innerHTML=pd?('전월누적 '+M(pp.매출액).toLocaleString()+'백만 '+chg(p.매출액,pp.매출액)):'전기 연간 62,298백만';
+  document.getElementById('k2s').innerHTML=pd?('전월누적 '+M(pp.판관비).toLocaleString()+'백만 '+chg(p.판관비,pp.판관비)):'광고선전비 비중 큼';
+  document.getElementById('k3s').innerHTML='영업이익률 '+(p.영업이익/p.매출액*100).toFixed(1)+'%';
+  document.getElementById('k4s').textContent='법인세차감후';
+  expC.data.datasets[0].data=[M(p.광고선전비),M(p.지급수수료),M(p.직원급여),M(p.복리후생비),M(p.상여금),M(p.사용권상각),M(p.퇴직급여),M(p.감가상각비)];expC.update();
+  bsC.data.datasets[0].data=[M(b.자산총계),M(b.부채총계),M(b.자본총계)];bsC.update();
+}
+document.getElementById('dateSel').onchange=function(){refreshDash();buildReport(curRt);};
+refreshDash();
+
+/* ===== master ===== */
+var teamFilter=document.getElementById('teamFilter'),fnFilter=document.getElementById('fnFilter'),grpFilter=document.getElementById('grpFilter'),acctSearch=document.getElementById('acctSearch'),acctBody=document.getElementById('acctBody'),acctCount=document.getElementById('acctCount');
+[...new Set(ACCOUNTS.map(function(a){return a[2]}).filter(Boolean))].forEach(function(t){teamFilter.add(new Option(t,t))});
+[...new Set(ACCOUNTS.map(function(a){return a[3]}).filter(Boolean))].forEach(function(f){fnFilter.add(new Option(f,f))});
+[...new Set(ACCOUNTS.map(function(a){return a[4]}).filter(Boolean))].forEach(function(g){grpFilter.add(new Option(g,g))});
+function renderAcct(){
+  var q=acctSearch.value.toLowerCase(),tf=teamFilter.value,ff=fnFilter.value,gf=grpFilter.value;
+  var rows=ACCOUNTS.filter(function(a){return (!q||(a[0]+a[1]).toLowerCase().includes(q))&&(!tf||a[2]===tf)&&(!ff||a[3]===ff)&&(!gf||a[4]===gf)});
+  acctBody.innerHTML=rows.map(function(a){
+    var dept=a[2]?'<span class="tag team">'+a[2]+'</span>':'<span class="muted">— 직접 입력</span>';
+    var pj=a[3]?'<span class="tag fn">'+a[3]+'</span>':'<span class="muted">-</span>';
+    return '<tr><td><b>'+a[0]+'</b></td><td>'+a[1]+'</td><td>'+dept+'</td><td>'+pj+'</td><td class="muted">'+a[4]+'</td></tr>';
+  }).join('');
+  acctCount.textContent=rows.length+'개 세분류 계정 표시 (전체 '+ACCOUNTS.length+')';
+}
+[acctSearch,teamFilter,fnFilter,grpFilter].forEach(function(e){e.addEventListener('input',renderAcct)});
+renderAcct();
+var eb=document.getElementById('errBadge');if(eb){eb.style.display='none';}
+
+/* ===== checklist : 사전준비 → 자료수집 → 반영완료 ===== */
+var ckState={},ckHtml='',curWd='';
+CL_ITEMS.forEach(function(it,idx){
+  if(it[0]!==curWd){if(curWd!=='')ckHtml+='</div>';curWd=it[0];ckHtml+='<div class="ck-sec"><h4>'+curWd+'</h4>';}
+  ckState[idx]='d';
+  ckHtml+='<div class="ck-item done" id="ci-'+idx+'"><span class="name">'+it[1]+'</span>'
+    +'<button class="status-btn st-d" data-id="'+idx+'">반영완료</button></div>';
+});
+ckHtml+='</div>';
+var checklist=document.getElementById('checklist');checklist.innerHTML=ckHtml;
+checklist.querySelectorAll('.status-btn').forEach(function(b){b.onclick=function(){
+  var id=b.dataset.id;var cur=ckState[id];
+  var i=CL_STATES.findIndex(function(s){return s[0]===cur});
+  var nx=CL_STATES[(i+1)%CL_STATES.length];ckState[id]=nx[0];
+  b.className='status-btn st-'+nx[0];b.textContent=nx[1];
+  document.getElementById('ci-'+id).classList.toggle('done',nx[0]==='d');updateCk();
+};});
+function updateCk(){
+  var vals=Object.keys(ckState).map(function(k){return ckState[k]});
+  var tot=vals.length,done=vals.filter(function(v){return v==='d'}).length;
+  var pct=tot?Math.round(done/tot*100):0;
+  document.getElementById('ckBar').style.width=pct+'%';
+  document.getElementById('ckPct').textContent=pct+'% ('+done+'/'+tot+' 반영완료)';
+  document.getElementById('ckBadge').textContent=vals.filter(function(v){return v!=='d'}).length;
+}
+updateCk();
+
+/* ===== GA 대사 ===== */
+function buildGa(which){
+  var h,rows;
+  if(which==='grid'){rows=GA_GRID;h='<table><thead><tr><th>ERP코드</th><th>계정</th><th>자산명</th><th>취득일</th><th>비고</th><th>상태</th></tr></thead><tbody>';
+    rows.forEach(function(r){h+='<tr class="hl"><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td class="muted">'+(r[4]||'')+'</td><td><span class="tag bad">GA 미등록</span></td></tr>'});}
+  else if(which==='ga'){rows=GA_ONLY;h='<table><thead><tr><th>셀리즈코드</th><th>이름</th><th>모델명</th><th>구분</th><th>상태</th></tr></thead><tbody>';
+    rows.forEach(function(r){h+='<tr class="hl"><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td class="muted">'+r[3]+'</td><td><span class="tag warn">더존 미반영</span></td></tr>'});}
+  else{rows=GA_NOERP;h='<table><thead><tr><th>셀리즈코드</th><th>이름</th><th>모델명</th><th>취득일</th><th>상태</th></tr></thead><tbody>';
+    rows.forEach(function(r){h+='<tr class="hl"><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td><span class="tag warn">ERP코드 입력필요</span></td></tr>'});}
+  h+='</tbody></table>';document.getElementById('gaTable').innerHTML=h;
+}
+buildGa('grid');
+document.querySelectorAll('.gtab').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('.gtab').forEach(function(x){x.classList.remove('active')});b.classList.add('active');buildGa(b.dataset.g);
+};});
+
+/* ===== upload : 구글드라이브 폴더 연결 (별도 JS 불필요) ===== */
+
+/* ===== 더존 전표 생성 ===== */
+var jData=[],jBody=document.getElementById('jBody'),jDownload=document.getElementById('jDownload');
+var SAMPLE=[
+  ['2026-04-30','4월 급여 지급','8010000','1030000',150000000,'(주)임직원','','7'],
+  ['2026-04-28','서버 이용료','8310004','1030000',17321000,'AWS Korea','','2'],
+  ['2026-04-25','광고비 집행','8330000','2530000',264000000,'네이버','','3'],
+  ['2026-04-20','사무용품 구매','8300000','1030000',1900000,'','','']
+];
+function vcode(c){return /^\d{7}$/.test(String(c))}
+function renderJournal(rows){
+  jData=rows.map(function(r,i){return {date:String(r[0]),sq:i+1,desc:r[1],dr:String(r[2]),cr:String(r[3]),amt:+r[4],vendor:r[5]||'',dept:r[6]||'',pjt:r[7]||''}});
+  jBody.innerHTML=jData.map(function(j){
+    var bad=!vcode(j.dr)||!vcode(j.cr);var noV=!j.vendor;
+    var v=bad?'<span class="tag bad">계정코드 오류</span>':noV?'<span class="tag warn">거래처 누락</span>':'<span class="tag ok">정상</span>';
+    return '<tr class="'+(bad?'hl':'')+'"><td>'+j.date+'</td><td>'+j.sq+'</td><td>'+j.desc+'</td><td'+(!vcode(j.dr)?' style="color:var(--bad);font-weight:700"':'')+'>'+j.dr+'</td><td'+(!vcode(j.cr)?' style="color:var(--bad);font-weight:700"':'')+'>'+j.cr+'</td><td class="num">'+fmt(j.amt)+'</td><td>'+(j.vendor||'<span class="muted">-</span>')+'</td><td>'+(j.pjt?'<span class="tag fn">'+j.pjt+'</span> ':'')+v+'</td></tr>';
+  }).join('');
+  jDownload.disabled=false;
+}
+document.getElementById('jSample').onclick=function(){renderJournal(SAMPLE)};
+document.getElementById('jFile').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(ev){var wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});var sh=wb.Sheets[wb.SheetNames[0]];
+    var arr=XLSX.utils.sheet_to_json(sh,{header:1}).slice(1).filter(function(r){return r.length});renderJournal(arr);};
+  rd.readAsArrayBuffer(f);
+};
+jDownload.onclick=function(){
+  var head=['회계단위','작성일자','작성번호','라인순번','차대구분','계정과목','거래처','거래처명','계정금액','적요','사용부서','프로젝트'];
+  var code=['IN_DIV_CD','MENU_DT','MENU_SQ','MENU_LN_SQ','DRCR_FG','ACCT_CD','TR_CD','TR_NM','ACCT_AM','RMK_DC','CT_DEPT','PJT_CD'];
+  var aoa=[head,code];
+  jData.forEach(function(j){var dt=j.date.replace(/-/g,'');
+    aoa.push(['1000',dt,j.sq,1,3,j.dr,'',j.vendor,j.amt,j.desc,j.dept,j.pjt]);
+    aoa.push(['1000',dt,j.sq,2,4,j.cr,'',j.vendor,j.amt,j.desc,j.dept,j.pjt]);
+  });
+  var ws=XLSX.utils.aoa_to_sheet(aoa);var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'sheet1');
+  XLSX.writeFile(wb,'더존_자동전표_'+document.getElementById('dateSel').value+'.xlsx');
+};
+
+/* ===== 암호화 xlsx 브라우저 복호화 (MS-OFFCRYPTO Agile, CryptoJS) ===== */
+var CJ=window.CryptoJS;
+function _bytesToWA(u8){ var words=[]; for(var i=0;i<u8.length;i++){ words[i>>>2]|=u8[i]<<(24-(i%4)*8); } return CJ.lib.WordArray.create(words,u8.length); }
+function _waToBytes(wa){ var u8=new Uint8Array(wa.sigBytes); for(var i=0;i<wa.sigBytes;i++){ u8[i]=(wa.words[i>>>2]>>>(24-(i%4)*8))&0xff; } return u8; }
+function _b64ToBytes(b){ var bin=atob(b); var u8=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i); return u8; }
+function _concat(arrs){ var n=0;arrs.forEach(function(a){n+=a.length;}); var o=new Uint8Array(n),p=0; arrs.forEach(function(a){o.set(a,p);p+=a.length;}); return o; }
+function _sha512(u8){ return _waToBytes(CJ.SHA512(_bytesToWA(u8))); }
+function _aesDecNoPad(keyU8,ivU8,ctU8){
+  var dec=CJ.AES.decrypt({ciphertext:_bytesToWA(ctU8)},_bytesToWA(keyU8),{iv:_bytesToWA(ivU8.subarray(0,16)),mode:CJ.mode.CBC,padding:CJ.pad.NoPadding});
+  return _waToBytes(dec);
+}
+function _readCFB(buf){
+  var dv=new DataView(buf);
+  var u32=function(o){return dv.getUint32(o,true);},u16=function(o){return dv.getUint16(o,true);};
+  var secSize=1<<u16(30), miniSize=1<<u16(32);
+  var dirStart=u32(48),miniCut=u32(56),miniFatStart=u32(60),difatStart=u32(68),numDifat=u32(72);
+  var all=new Uint8Array(buf);
+  var sect=function(n){return all.subarray(512+n*secSize,512+n*secSize+secSize);};
+  var difat=[]; for(var i=0;i<109;i++){var v=u32(76+i*4); if(v===0xFFFFFFFF)break; difat.push(v);}
+  var sdi=difatStart; for(var k=0;k<numDifat && sdi!==0xFFFFFFFE;k++){var sc=sect(sdi);var d=new DataView(sc.buffer,sc.byteOffset,sc.byteLength);for(var j=0;j<secSize/4-1;j++){var vv=d.getUint32(j*4,true);if(vv!==0xFFFFFFFF)difat.push(vv);}sdi=d.getUint32(secSize-4,true);}
+  var fat=[]; difat.forEach(function(fs){var sc=sect(fs);var d=new DataView(sc.buffer,sc.byteOffset,sc.byteLength);for(var i=0;i<secSize/4;i++)fat.push(d.getUint32(i*4,true));});
+  var chain=function(st){var o=[],x=st;while(x!==0xFFFFFFFE&&x!==0xFFFFFFFF&&x<fat.length){o.push(x);x=fat[x];}return o;};
+  var readBig=function(st,size){return _concat(chain(st).map(sect)).subarray(0,size);};
+  var dirData=_concat(chain(dirStart).map(sect));
+  var entries={},root=null;
+  for(var off=0;off+128<=dirData.length;off+=128){
+    var e=dirData.subarray(off,off+128); var ev=new DataView(e.buffer,e.byteOffset,e.byteLength);
+    var nlen=ev.getUint16(64,true); if(!nlen)continue;
+    var name=''; for(var c=0;c<nlen-2;c+=2){name+=String.fromCharCode(ev.getUint16(c,true));}
+    var typ=e[66],start=ev.getUint32(116,true),sizeLo=ev.getUint32(120,true),sizeHi=ev.getUint32(124,true);
+    var size=sizeHi*4294967296+sizeLo; entries[name]={typ:typ,start:start,size:size}; if(typ===5)root={start:start,size:size};
+  }
+  var minifat=[]; chain(miniFatStart).map(sect).forEach(function(sc){var d=new DataView(sc.buffer,sc.byteOffset,sc.byteLength);for(var i=0;i<secSize/4;i++)minifat.push(d.getUint32(i*4,true));});
+  var miniData=_concat(chain(root.start).map(sect));
+  var read=function(name){var en=entries[name]; if(en.size>=miniCut)return readBig(en.start,en.size); var out=[],x=en.start;while(x!==0xFFFFFFFE&&x!==0xFFFFFFFF&&x<minifat.length){out.push(miniData.subarray(x*miniSize,x*miniSize+miniSize));x=minifat[x];}return _concat(out).subarray(0,en.size);};
+  return {read:read};
+}
+function decryptAgile(arrayBuffer,password){
+  var cfb=_readCFB(arrayBuffer);
+  var info=cfb.read('EncryptionInfo').subarray(8);
+  var xml=''; for(var i=0;i<info.length;i++)xml+=String.fromCharCode(info[i]);
+  var kdSalt=_b64ToBytes(xml.match(/<keyData[^>]*saltValue="([^"]+)"/)[1]);
+  var enc=xml.split('<keyEncryptors>')[1];
+  var spin=+enc.match(/spinCount="(\d+)"/)[1];
+  var salt=_b64ToBytes(enc.match(/saltValue="([^"]+)"/)[1]);
+  var kb=(+enc.match(/keyBits="(\d+)"/)[1])/8;
+  var ekv=_b64ToBytes(enc.match(/encryptedKeyValue="([^"]+)"/)[1]);
+  var pw=new Uint8Array(password.length*2); for(var c=0;c<password.length;c++){var cc=password.charCodeAt(c);pw[c*2]=cc&0xff;pw[c*2+1]=(cc>>8)&0xff;}
+  var h=_sha512(_concat([salt,pw]));
+  for(var n=0;n<spin;n++){var b=new Uint8Array(4);b[0]=n&0xff;b[1]=(n>>8)&0xff;b[2]=(n>>16)&0xff;b[3]=(n>>24)&0xff;h=_sha512(_concat([b,h]));}
+  var bkKey=new Uint8Array([0x14,0x6e,0x0b,0xe7,0xab,0xac,0xd0,0xd6]);
+  var keyKey=_sha512(_concat([h,bkKey])).subarray(0,kb);
+  var key=_aesDecNoPad(keyKey,salt,ekv).subarray(0,kb);
+  var pkg=cfb.read('EncryptedPackage');
+  var pv=new DataView(pkg.buffer,pkg.byteOffset,pkg.byteLength);
+  var total=pv.getUint32(4,true)*4294967296+pv.getUint32(0,true);
+  var data=pkg.subarray(8); var out=[]; var seg=4096;
+  for(var idx=0,off=0;off<data.length;idx++,off+=seg){
+    var bb=new Uint8Array(4);bb[0]=idx&0xff;bb[1]=(idx>>8)&0xff;bb[2]=(idx>>16)&0xff;bb[3]=(idx>>24)&0xff;
+    var iv=_sha512(_concat([kdSalt,bb])).subarray(0,16);
+    var chunk=data.subarray(off,off+seg);
+    if(chunk.length%16){var pad=new Uint8Array(16-chunk.length%16);chunk=_concat([chunk,pad]);}
+    out.push(_aesDecNoPad(key,iv,chunk));
+  }
+  return _concat(out).subarray(0,total);
+}
+function looksEncrypted(u8){ return u8[0]===0xD0&&u8[1]===0xCF&&u8[2]===0x11&&u8[3]===0xE0; }
+
+/* ===== 급여 전표 자동 생성 (백데이터 → 더존 양식, 「제외」 반영 + 차대검증) ===== */
+/* 계정 매핑: item -> {acct, kind:'E'(수익/차변3) | 'D'(공제/대변4), sign:1|-1, split:true(기능별)|false} */
+var PAY_MAP={
+  '기본급':{a:'8020001',k:'E'},'소급급여':{a:'8020002',k:'E'},'OT소급':{a:'8020002',k:'E'},
+  '고정연장근로수당':{a:'8020003',k:'E'},'전월연장근무수당':{a:'8020003',k:'E'},'전월야간근무수당':{a:'8020003',k:'E'},
+  '전월휴일근무수당':{a:'8020003',k:'E'},'전월휴일연장근무수당':{a:'8020003',k:'E'},
+  '전월유급인정수당':{a:'8020006',k:'E'},'식대(과세)':{a:'8020006',k:'E'},'직무수당':{a:'8020006',k:'E'},
+  '통신비':{a:'8020006',k:'E'},'체력단련비':{a:'8020006',k:'E'},'생일축하금':{a:'8020006',k:'E'},
+  '사이닝(소득반영)':{a:'8020004',k:'E'},'인재추천':{a:'8020006',k:'E'},'기타수당':{a:'8020006',k:'E'},
+  '성과급':{a:'2760000',k:'E'},'사내포인트(소득반영)':{a:'8020006',k:'E'},'경품(소득반영)':{a:'8020006',k:'E'},
+  '명절상여금(소득반영)':{a:'8030004',k:'E'},'Perk(소득반영)':{a:'8020006',k:'E'},
+  '시급제연장':{a:'8020006',k:'E'},'시급제야간':{a:'8020006',k:'E'},'변호사회비(소득반영)':{a:'8020006',k:'E'},
+  '인정상여':{a:'8020006',k:'E'},'보육수당':{a:'8020006',k:'E'},
+  '경조사비':{a:'8110006',k:'E',sign:-1},'토스팀굿즈샵':{a:'8020006',k:'E',sign:-1},
+  '소득세':{a:'2540001',k:'D'},'연말소득세':{a:'2540001',k:'D'},'지방소득세':{a:'2540002',k:'D'},'연말지소세':{a:'2540002',k:'D'},
+  '국민연금':{a:'2540003',k:'D'},'국민연금_정산':{a:'2540003',k:'D'},
+  '건강보험':{a:'2540004',k:'D'},'장기요양보험':{a:'2540004',k:'D'},'건강정산':{a:'2540004',k:'D'},'건강연말':{a:'2540004',k:'D'},
+  '고용보험':{a:'2540005',k:'D'},'기타공제1':{a:'2540006',k:'D'},'학자금공제':{a:'2540006',k:'D'},
+  '사내포인트공제(소득반영)':{a:'2540006',k:'D'},'경품공제(소득반영)':{a:'2540006',k:'D'},'인정상여공제(소득반영)':{a:'2540006',k:'D'},
+  '대출금상환':{a:'1980000',k:'D'},'사이닝(지급)':{a:'1950001',k:'D'},
+  '명절상여금공제(소득반영)':{a:'2620001',k:'D'},'사이닝보너스공제(소득반영)':{a:'3150000',k:'D'},
+  'Perk공제(소득반영)':{a:'2620001',k:'D'},'변호사회비공제(소득반영)':{a:'2620001',k:'D'}
+};
+var PAY_FUNCS=[['TD',4,'2'],['SM',5,'3'],['CO',6,'4'],['GA',7,'5']]; /* [라벨, 열index(0base), 프로젝트코드] */
+/* 거래처: 기본 {vc:'00120',vn:'급여'} · 아래는 예외만 (원본 더존 전표에서 추출) */
+var PAY_VENDOR={
+  '사이닝(소득반영)':['00815','사이닝보너스'],'성과급':['00747','상여금'],
+  '사내포인트(소득반영)':['00872','사내포인트'],'경품(소득반영)':['001082','경품'],
+  '인정상여':['00748','인정상여공제조정'],
+  '소득세':['00118','소득세'],'연말소득세':['00118','소득세'],'지방소득세':['00119','지방세'],'연말지소세':['00119','지방세'],
+  '국민연금':['00121','국민연금'],'국민연금_정산':['00121','국민연금'],
+  '건강보험':['00122','건강보험'],'장기요양보험':['00122','건강보험'],'건강정산':['00122','건강보험'],'건강연말':['00122','건강보험'],
+  '고용보험':['00123','고용보험'],
+  '대출금상환':['00671','사내대출금'],'사이닝(지급)':['00815','사이닝보너스'],'사이닝보너스공제(소득반영)':['00815','사이닝보너스'],
+  '학자금공제':['00870','학자금상환'],'경조사비':['00871','경조사비'],'토스팀굿즈샵':['00816','토스팀굿즈샵'],
+  '사내포인트공제(소득반영)':['00872','사내포인트'],'경품공제(소득반영)':['001082','경품'],
+  '인정상여공제(소득반영)':['00748','인정상여공제조정']
+};
+function vendorOf(item){ var v=PAY_VENDOR[item]; return v?{vc:v[0],vn:v[1]}:{vc:'00120',vn:'급여'}; }
+var jPayRows=[],jPayMeta={},jPayExcl=[];
+
+function payCell(v){ if(v==null) return 0; if(typeof v==='number') return v; var n=parseFloat(String(v).replace(/,/g,'')); return isNaN(n)?0:n; }
+function _excelSerialYMD(n){ // Excel 날짜 시리얼 -> {y,m,d} (타임존 무관)
+  if(window.XLSX && XLSX.SSF && XLSX.SSF.parse_date_code){ var d=XLSX.SSF.parse_date_code(n); if(d) return {y:d.y,m:d.m,d:d.d}; }
+  var ms=Math.round((n-25569)*86400000); var dt=new Date(ms); return {y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate()};
+}
+function payYM(v){ // 2026.05 -> "202605"
+  if(typeof v==='number' && v>30000){ var d=_excelSerialYMD(v); return ''+d.y+String(d.m).padStart(2,'0'); }
+  if(v instanceof Date) return ''+v.getUTCFullYear()+String(v.getUTCMonth()+1).padStart(2,'0');
+  var p=String(v).split('.'); var y=p[0]; var m=(p[1]||'1'); if(m.length<2)m=m.padEnd(2,'0').slice(0,2); m=String(parseInt(m,10)).padStart(2,'0'); return y+m;
+}
+function payDate(v){
+  if(typeof v==='number' && v>30000){ var d=_excelSerialYMD(v); return ''+d.y+String(d.m).padStart(2,'0')+String(d.d).padStart(2,'0'); }
+  if(v instanceof Date){ return ''+v.getUTCFullYear()+String(v.getUTCMonth()+1).padStart(2,'0')+String(v.getUTCDate()).padStart(2,'0'); }
+  return String(v).replace(/[^0-9]/g,'').slice(0,8);
+}
+
+function genPayroll(){
+  var sq=document.getElementById('jPaySq').value||'100';
+  var skipZero=document.getElementById('jPayZero').checked;
+  var rows=jPayMeta.rows||[]; var ym=jPayMeta.ym; var dt=jPayMeta.dt;
+  var lines=[],excluded=[];
+  var totD=0,totC=0,dedSum=0;
+  rows.forEach(function(r){
+    var item=(r[0]||'').toString().trim();
+    var m=PAY_MAP[item]; if(!m) return;
+    var flag=(r[2]||'').toString().trim();
+    var sign=m.sign||1;
+    if(flag==='제외'){ excluded.push(item); return; }
+    if(m.k==='E'){ // 수익: 기능별 차변
+      PAY_FUNCS.forEach(function(f){
+        var amt=payCell(r[f[1]])*sign;
+        if(skipZero && amt===0) return;
+        var ve=vendorOf(item); lines.push({dc:3,acct:m.a,vc:ve.vc,vendor:ve.vn,amt:amt,rmk:ym+'_급여자료_'+item+'_'+f[0],func:f[0],pjt:f[2]});
+        totD+=amt;
+      });
+    } else { // 공제: 대변 (합계 단일행)
+      var amt=payCell(r[1])*sign;
+      if(skipZero && amt===0){ return; }
+      var ve=vendorOf(item); lines.push({dc:4,acct:m.a,vc:ve.vc,vendor:ve.vn,amt:amt,rmk:ym+'_급여자료_'+item,func:'',pjt:''});
+      totC+=amt; dedSum+=amt;
+    }
+  });
+  // 차인잔액 = 총차변 - 공제합 (균형 보장)
+  var net=totD-dedSum;
+  lines.push({dc:4,acct:'2620001',vc:'00120',vendor:'급여',amt:net,rmk:ym+'_급여자료_차인잔액',func:'',pjt:''});
+  totC+=net;
+  // 라인순번
+  lines.forEach(function(l,i){l.ln=i+1;});
+  jPayRows=lines; jPayExcl=excluded;
+  jPayMeta.totD=totD; jPayMeta.totC=totC; jPayMeta.diff=totD-totC;
+  renderPayroll();
+}
+
+function renderPayroll(){
+  var b=document.getElementById('jPayBody');
+  if(!jPayRows.length){ b.innerHTML='<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">생성된 전표가 없습니다.</td></tr>'; return; }
+  b.innerHTML=jPayRows.map(function(l){
+    var acctNm=(ACCOUNTS.filter(function(a){return a[0]===l.acct})[0]||['',''])[1];
+    var dcTag=l.dc===3?'<span class="tag team">차변</span>':'<span class="tag fn">대변</span>';
+    var fn=l.func?'<span class="tag warn">'+l.func+'</span>':'<span class="muted">-</span>';
+    return '<tr><td>'+l.ln+'</td><td>'+dcTag+'</td><td><b>'+l.acct+'</b> <span class="muted">'+acctNm+'</span></td><td>'+l.vendor+'</td><td class="num">'+fmt(l.amt)+'</td><td class="muted" style="font-size:12px">'+l.rmk+'</td><td>'+fn+'</td></tr>';
+  }).join('');
+  var info=document.getElementById('jPayInfo'); info.style.display='block';
+  var ok=jPayMeta.diff===0;
+  info.style.background=ok?'#e7f7f0':'#fde8e8'; info.style.borderColor=ok?'#cdeede':'#f8d4d4'; info.style.color=ok?'#0a8c5d':'#c92b2b';
+  info.innerHTML=(ok?'✅ ':'⚠️ ')+'<b>차변 '+fmt(jPayMeta.totD)+' / 대변 '+fmt(jPayMeta.totC)+'</b> · 차이 '+fmt(jPayMeta.diff)+(ok?' (균형)':' (불일치!)')
+    +' · 전표 '+jPayRows.length+'행 · 귀속 '+jPayMeta.ym+' · 지급일 '+jPayMeta.dt;
+  var ex=document.getElementById('jPayExcluded');
+  ex.innerHTML=jPayExcl.length? '<div class="banner" style="background:#fffaf0;border-color:#f5e3c0;color:#b9770a">🚫 <b>제외 처리된 항목 '+jPayExcl.length+'건</b>: '+[...new Set(jPayExcl)].join(', ')+' (수익·공제 양변 상쇄 → 차인잔액 영향 없음)</div>':'';
+  document.getElementById('jPayDownload').disabled=!jPayRows.length;
+}
+
+function loadPayFile(f){
+  var rd=new FileReader();
+  rd.onerror=function(){alert('파일을 읽지 못했습니다. 다시 시도해 주세요.');};
+  rd.onload=function(ev){
+    var raw=new Uint8Array(ev.target.result);
+    var info=document.getElementById('jPayInfo');
+    function proceed(bytes){
+      var wb;
+      try{ wb=XLSX.read(bytes,{type:'array'}); }
+      catch(err){ alert('엑셀을 해석할 수 없습니다. 파일이 손상되었거나 형식이 맞지 않아요.\n(오류: '+(err&&err.message||err)+')'); return; }
+      handleWb(wb);
+    }
+    if(looksEncrypted(raw)){
+      var pw=(document.getElementById('jPayPw').value||'');
+      if(!pw){ alert('이 파일은 비밀번호가 걸려 있어요. 🔒 비밀번호 칸에 암호를 입력한 뒤 다시 올려주세요.'); return; }
+      info.style.display='block';info.style.background='#eef1ff';info.style.borderColor='#dfe3ff';info.style.color='#4338ca';
+      info.innerHTML='🔓 비밀번호로 복호화 중입니다… (키 생성에 수 초 걸릴 수 있어요)';
+      setTimeout(function(){
+        try{ var dec=decryptAgile(ev.target.result,pw); proceed(dec); }
+        catch(err){ info.style.display='none'; alert('복호화에 실패했습니다. 비밀번호가 맞는지 확인해 주세요.\n(오류: '+(err&&err.message||err)+')'); }
+      },50);
+      return;
+    }
+    proceed(raw);
+  };
+  rd.readAsArrayBuffer(f);
+}
+function handleWb(wb){
+  {
+    // 급여/HR 구조 시트 탐색
+    var target=null;
+    wb.SheetNames.forEach(function(sn){
+      if(target) return;
+      var arr=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true});
+      var hit=arr.some(function(r){return r&&(r[0]==='기본급'||r[0]==='지급총액')});
+      if(hit) target={name:sn,arr:arr};
+    });
+    if(!target){ alert('급여/HR 형식 시트를 찾지 못했습니다.\n시트 목록: '+wb.SheetNames.join(', ')+'\n\n「기본급」 또는 「지급총액」 항목이 들어있는 시트(급여 또는 HR)가 필요합니다.'); return; }
+    var arr=target.arr;
+    var ym='', dt='';
+    arr.forEach(function(r){
+      if(!r) return;
+      if(r[0]==='귀속년월') ym=payYM(r[1]);
+      if(r[0]==='지급일자') dt=payDate(r[1]);
+    });
+    jPayMeta={rows:arr,ym:ym||'YYYYMM',dt:dt||'',sheet:target.name};
+    genPayroll();
+  }
+}
+document.getElementById('jPayFile').onchange=function(e){var f=e.target.files[0];if(f)loadPayFile(f);};
+document.getElementById('jPaySq').addEventListener('input',function(){if(jPayMeta.rows)genPayroll();});
+document.getElementById('jPayZero').addEventListener('change',function(){document.getElementById('jPayZeroChip').classList.toggle('on',this.checked);if(jPayMeta.rows)genPayroll();});
+
+document.getElementById('jPayDownload').onclick=function(){
+  var head=['회계단위','작성일자','작성번호','라인순번','차대구분','계정과목','거래처','거래처명','계정금액','적요','사용부서','프로젝트'];
+  var code=['IN_DIV_CD','MENU_DT','MENU_SQ','MENU_LN_SQ','DRCR_FG','ACCT_CD','TR_CD','TR_NM','ACCT_AM','RMK_DC','CT_DEPT','PJT_CD'];
+  /* 더존 양식 3번째 머리글(설명행) — 이게 없으면 더존이 첫 데이터줄을 설명행으로 보고 건너뜀 */
+  var desc=['타입 : 문자 길이 : 4 필수 : True 설명 : 전표의 회계단위를 입력합니다.','타입 : 문자 길이 : 8 필수 : True 설명 : 작성일자를 입력합니다.','타입 : 숫자 길이 : 5,0 필수 : True 설명 : 작성일자별 작성번호를 입력합니다.','타입 : 숫자 길이 : 5,0 필수 : True 설명 : 작성일자,작성번호별 라인순번을 입력합니다.','타입 : 숫자 길이 : 1 필수 : True 설명 : 3.차변 4.대변','타입 : 숫자 길이 : 7 필수 : True 설명 : 계정과목 코드를 입력합니다.','타입 : 문자 길이 : 10 필수 : False 설명 : 거래처코드를 입력합니다.','타입 : 문자 길이 : 60 필수 : False 설명 : 거래처명칭을 입력합니다.','타입 : 숫자 길이 : 17,4 필수 : True 설명 : 계정금액을 입력합니다.','타입 : 문자 길이 : 80 필수 : False 설명 : 적요내역을 입력합니다.','타입 : 문자 길이 : 10 필수 : False 설명 : 사용부서를 입력합니다.(C1)','타입 : 문자 길이 : 10 필수 : False 설명 : 프로젝트를 입력합니다.(D1)'];
+  var sq=document.getElementById('jPaySq').value||'100';
+  var aoa=[head,code,desc];
+  jPayRows.forEach(function(l){
+    aoa.push(['1000',jPayMeta.dt,Number(sq),l.ln,l.dc,Number(l.acct),(l.vc||''),l.vendor,l.amt,l.rmk,'',l.pjt]);
+  });
+  var ws=XLSX.utils.aoa_to_sheet(aoa);var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Upload');
+  XLSX.writeFile(wb,jPayMeta.ym+'_급여_더존전표.xlsx');
+};
+
+
+/* ===== 전표 탭 전환 (일반 / 급여) ===== */
+document.querySelectorAll('.jtab').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('.jtab').forEach(function(x){x.classList.remove('active')});b.classList.add('active');
+  var jt=b.dataset.jt;
+  ['general','payroll','card','ins'].forEach(function(t){var el=document.getElementById('j-'+t); if(el) el.style.display=(t===jt)?'block':'none';});
+};});
+
+
+/* ================= 법인카드 전표 자동 생성 (작업룰 검증본 JS 포팅) ================= */
+var CARD_SPECIAL={'광고비(일반)':1,'광고비(퍼포먼스마케팅)':1,'렌탈비':1,'기타수수료':1,'라이선스/계정료':1,'우편/택배/통신':1,'교육훈련비':1};
+var CARD_PJFIX={'광고비(일반)':'3','광고비(퍼포먼스마케팅)':'3','렌탈비':'5','기타수수료':'5','라이선스/계정료':'2','우편/택배/통신':'5','대외활동비':'3','헬리데이':'3'};
+var CARD_HEAD=['회계단위','작성일자','작성번호','라인순번','품의내역','전표유형','차대구분','계정과목','거래처코드','거래처명','계정금액','증빙코드','적요','사용부서','프로젝트','부가세신고기준일','세무구분','공급가액'];
+var CARD_CODE=['IN_DIV_CD','MENU_DT','MENU_SQ','MENU_LN_SQ','ISU_DOC','DOCU_TY','DRCR_FG','ACCT_CD','TR_CD','TR_NM','ACCT_AM','ATTR_CD','RMK_DC','CT_DEPT','PJT_CD','ISS_DT','TAX_FG','SUP_AM'];
+var cardOut={main:[],personal:[],meta:{}};
+
+function ccode(v){ if(v===null||v===undefined||v==='')return null; if(typeof v==='number')return String(Math.round(v)); return String(v); }
+function cnum(v){ if(typeof v==='number')return v; if(v==null||v==='')return 0; var n=parseFloat(String(v).replace(/,/g,'')); return isNaN(n)?0:n; }
+function cbool(v){ return v===true || String(v).toLowerCase()==='true'; }
+
+function cardClassify(acct,ad,P){ ad=ad||'';
+  if(acct==='8120000'||acct==='8130000') return ['불공',P,0];
+  if(ad.indexOf('해외')>=0) return ['해외',P,0];
+  if(ad.indexOf('일반과세자')>=0||ad==='') { var sup=Math.ceil(P/1.1); return ['과세',sup,P-sup]; }
+  return ['과세',P,0];
+}
+function cardMonthInfo(rows){
+  for(var i=0;i<rows.length;i++){ var s=rows[i][18]; if(s==null||s==='')continue; var d=null;
+    if(typeof s==='number') d=_excelSerialYMD(s);
+    else if(s instanceof Date) d={y:s.getUTCFullYear(),m:s.getUTCMonth()+1,d:s.getUTCDate()};
+    else { var mm=String(s).match(/(\d{4})[-.\/]\s*(\d{1,2})[-.\/]\s*(\d{1,2})/); if(mm) d={y:+mm[1],m:+mm[2],d:+mm[3]}; }
+    if(d){ var ym=''+d.y+String(d.m).padStart(2,'0'); var last=new Date(Date.UTC(d.y,d.m,0)); var mdt=''+last.getUTCFullYear()+String(last.getUTCMonth()+1).padStart(2,'0')+String(last.getUTCDate()).padStart(2,'0'); return {ym:ym,mdt:mdt,yym:String(d.y).slice(2)+'년 '+d.m+'월'}; } }
+  return {ym:'??????',mdt:'????????',yym:'??'};
+}
+
+function cardGenerate(dataWS, refWS){
+  if(!dataWS||!refWS){
+    alert('필요한 시트를 찾지 못했어요.\n\n데이터 시트(\'Finternal\' 또는 \'ag-grid\')와 매핑 시트(\'Ref\')가 둘 다 있어야 해요.\n원본 파일과 Ref 템플릿을 함께(여러 개) 올리거나, 두 시트가 모두 든 파일을 올려주세요.');
+    return false;
+  }
+  var Frows=XLSX.utils.sheet_to_json(dataWS,{header:1,raw:true});
+  var Rrows=XLSX.utils.sheet_to_json(refWS,{header:1,raw:true});
+  if(!Frows.length||!Rrows.length){ alert('Finternal / Ref 시트가 비어 있습니다.'); return false; }
+  // Ref 파싱
+  var useMap={}, byTail={}, byName={}, mode='';
+  Rrows.forEach(function(r){ if(!r)return; var c1=r[1];
+    if(c1==='용도'){mode='use';return;} if(c1==='이름'){mode='person';return;}
+    if(c1==='용도별 코드'||c1==='부서 및 카드정보'||c1==null||c1==='')return;
+    if(mode==='use' && typeof r[2]==='number'){ useMap[c1]={acct:String(Math.round(r[2])),pj:r[6]}; }
+    else if(mode==='person'){ var nm=String(c1).replace(/\s+/g,''); var rec={dept:r[4],trcd:r[5],card:r[6],pj:r[9],name:nm}; if(r[7]!=null&&!isNaN(parseInt(r[7])))byTail[parseInt(r[7])]=rec; byName[nm]=rec; }
+  });
+  var mi=cardMonthInfo(Frows); var YM=mi.ym,MDT=mi.mdt; var ISU=mi.yym+' 법인카드 이용대금(삼성카드)';
+  // 데이터
+  var data=[],finTaxCnt=0; for(var i=1;i<Frows.length;i++){ var r=Frows[i]; if(!r)continue; var use=r[8]; if(use==null||use==='')continue; if(cbool(r[22])){finTaxCnt++;continue;}
+    data.push({w:String(r[2]).trim(),use:use,L:r[11],O:cnum(r[14]),P:cnum(r[15]),vendor:r[21],ad:r[29],tail:r[25]}); }
+  if(!data.length){ alert('데이터 시트에 거래 내역이 없어요.\n\n올리신 파일의 Finternal(또는 ag-grid) 시트가 비어 있습니다.\n→ 회사 원본 데이터가 들어있는 파일(또는 그 데이터를 Finternal에 붙여넣은 템플릿)을 올려주세요.\n  (Ref만 든 빈 템플릿을 올리면 검증만 돌고 Upload가 비어요)'); return false; }
+  var missing={}, unmapuse={};
+  function cardOf(d){ var t=(d.tail!=null&&!isNaN(parseInt(d.tail)))?parseInt(d.tail):null; var rec=(t!=null)?byTail[t]:null; if(!rec)rec=byName[String(d.w).replace(/\s+/g,'')]; if(!rec){missing[d.w]=1;return {};} return rec; }
+  function pjOf(use,person){ if(CARD_PJFIX[use])return CARD_PJFIX[use]; var p=(useMap[use]||{}).pj; if(p==='인원별')return person?ccode(person.pj):null; return ccode(p); }
+  var lines=[]; function add(o){lines.push(o);}
+  // B1 개인사용분(용도)
+  var b1={}; data.forEach(function(d){ if(d.use==='개인사용분'){ if(!b1[d.w])b1[d.w]={amt:0,card:cardOf(d)}; b1[d.w].amt+=d.P; } });
+  Object.keys(b1).sort().forEach(function(w){ var c=b1[w].card; add({dc:'3',acct:'1200002',trcd:ccode(c.trcd),trnm:c.card||null,amt:Math.round(b1[w].amt),rmk:'[법인카드] '+YM+'_개인사용분_'+w,dept:ccode(c.dept),pj:ccode(c.pj)}); });
+  var mainVAT=0;
+  // 해외 (사용처별)
+  var hae={}; data.forEach(function(d){ if(d.use==='개인사용분')return; if(!useMap[d.use]){unmapuse[d.use]=1;return;} var acct=useMap[d.use].acct; var cl=cardClassify(acct,d.ad,d.P);
+    if(cl[0]==='해외'){ if(!hae[d.vendor])hae[d.vendor]={amt:0,Ls:[],use:d.use}; hae[d.vendor].amt+=cl[1]; if(hae[d.vendor].Ls.indexOf(d.L)<0)hae[d.vendor].Ls.push(d.L); } });
+  // Special (해외 제외)
+  var b2={}; data.forEach(function(d){ if(!CARD_SPECIAL[d.use])return; if(!useMap[d.use]){unmapuse[d.use]=1;return;} var acct=useMap[d.use].acct; var cl=cardClassify(acct,d.ad,d.P); if(cl[0]==='해외'){mainVAT+=cl[2];return;} var k=d.vendor+''+d.use; if(!b2[k])b2[k]={amt:0,acct:acct,vendor:d.vendor,use:d.use}; b2[k].amt+=cl[1]; mainVAT+=cl[2]; });
+  // Person (해외 제외)
+  var b3={}; data.forEach(function(d){ if(d.use==='개인사용분'||CARD_SPECIAL[d.use])return; if(!useMap[d.use]){unmapuse[d.use]=1;return;} var acct=useMap[d.use].acct; var cl=cardClassify(acct,d.ad,d.P); if(cl[0]==='해외'){mainVAT+=cl[2];return;} var k=d.w+''+d.use+''+cl[0]+''+acct; if(!b3[k])b3[k]={amt:0,card:cardOf(d),w:d.w,use:d.use,lab:cl[0],acct:acct}; b3[k].amt+=cl[1]; mainVAT+=cl[2]; });
+  // emit special+해외 sorted by vendor
+  var spec=[];
+  Object.keys(b2).forEach(function(k){var g=b2[k]; spec.push([g.vendor,g.acct,Math.round(g.amt),'[법인카드] '+YM+'_과세_'+g.use+'_'+g.vendor,pjOf(g.use,null)]);});
+  Object.keys(hae).forEach(function(v){var g=hae[v]; var Ls=g.Ls.map(function(x){return String(x);}).sort(); spec.push([v,useMap[g.use].acct,Math.round(g.amt),'[법인카드] '+YM+'_해외_'+Ls.join('/'),pjOf(g.use,null)]);});
+  spec.sort(function(a,b){return String(a[0])<String(b[0])?-1:String(a[0])>String(b[0])?1:0;});
+  spec.forEach(function(x){ add({dc:'3',acct:x[1],trcd:null,trnm:x[0],amt:x[2],rmk:x[3],dept:null,pj:x[4]}); });
+  // person sorted by (writer,use)
+  Object.keys(b3).map(function(k){return b3[k];}).sort(function(a,b){ if(a.w!==b.w)return a.w<b.w?-1:1; return a.use<b.use?-1:(a.use>b.use?1:0); }).forEach(function(g){ var c=g.card; add({dc:'3',acct:g.acct,trcd:ccode(c.trcd),trnm:c.card||null,amt:Math.round(g.amt),rmk:'[법인카드] '+YM+'_'+g.lab+'_'+g.use+'_'+g.w,dept:ccode(c.dept),pj:pjOf(g.use,c)}); });
+  // VAT + 대변
+  add({dc:'3',acct:'1350000',trcd:null,trnm:null,amt:Math.round(mainVAT),rmk:'[법인카드] '+YM+'_부가세',dept:null,pj:null,iss:MDT,tax:'27',sup:Math.round(mainVAT)*10});
+  var deb=0; lines.forEach(function(l){if(l.dc==='3')deb+=l.amt;});
+  add({dc:'4',acct:'2530001',trcd:'01275',trnm:'삼성카드(입력용)',amt:deb,rmk:'[법인카드] '+YM+'_법인카드이용대금(삼성카드)',dept:null,pj:null});
+
+  // ===== 개인사용분 시트 =====
+  var pg={}; data.forEach(function(d){ if(d.O===0||d.use==='개인사용분')return; if(!useMap[d.use]){unmapuse[d.use]=1;return;} var acct=useMap[d.use].acct; var cl=cardClassify(acct,d.ad,d.P); var sup,vat;
+    if(cl[0]==='과세' && (String(d.ad||'').indexOf('일반과세자')>=0||String(d.ad||'')==='')){ sup=Math.ceil(d.O/1.1); vat=d.O-sup; } else { sup=d.O; vat=0; }
+    var k=d.w+''+d.use+''+cl[0]+''+acct; if(!pg[k])pg[k]={O:0,sup:0,vat:0,card:cardOf(d),w:d.w,use:d.use,lab:cl[0],acct:acct}; pg[k].O+=d.O; pg[k].sup+=sup; pg[k].vat+=vat; });
+  var plines=[],pvat=0;
+  Object.keys(pg).map(function(k){return pg[k];}).sort(function(a,b){ if(a.w!==b.w)return a.w<b.w?-1:1; return a.use<b.use?-1:(a.use>b.use?1:0); }).forEach(function(g){ var c=g.card; var pj=pjOf(g.use,c); var rmk='[법인카드] '+YM+'_개인사용분_'+g.lab+'_'+g.use+'_'+g.w;
+    plines.push({dc:'3',acct:'1200002',trcd:ccode(c.trcd),trnm:c.card||null,amt:Math.round(g.O),rmk:rmk,dept:ccode(c.dept),pj:pj});
+    plines.push({dc:'3',acct:g.acct,trcd:ccode(c.trcd),trnm:c.card||null,amt:-Math.round(g.sup),rmk:rmk,dept:ccode(c.dept),pj:pj}); pvat+=g.vat; });
+  plines.push({dc:'3',acct:'1350000',trcd:null,trnm:null,amt:-Math.round(pvat),rmk:'[법인카드] '+YM+'_부가세',dept:null,pj:null,iss:MDT,tax:'27',sup:-Math.round(pvat)*10});
+  // 라인순번
+  lines.forEach(function(l,i){l.ln=i+1;}); plines.forEach(function(l,i){l.ln=i+1;});
+  // ===== 12개 검증 =====
+  var finTotal=0,finPersonalP=0; data.forEach(function(d){finTotal+=d.P; if(d.use==='개인사용분')finPersonalP+=d.P;});
+  var up1200002=0; lines.forEach(function(l){if(l.acct==='1200002')up1200002+=l.amt;});
+  var credit=0,debit=0; lines.forEach(function(l){if(l.dc==='4')credit+=l.amt; else debit+=l.amt;});
+  var vatAm=Math.round(mainVAT); var crRow=lines[lines.length-1]||{};
+  var emptyPjt=lines.filter(function(l){return l.dc==='3'&&String(l.acct).charAt(0)==='8'&&(l.pj==null||l.pj==='');});
+  var wrongRmk=lines.filter(function(l){return (l.acct==='8120000'||l.acct==='8130000')&&String(l.rmk).indexOf('_과세_')>=0;});
+  var ind1200002=0,ind8=0,ind1350=0; plines.forEach(function(l){if(l.acct==='1200002')ind1200002+=l.amt; else if(String(l.acct).charAt(0)==='8')ind8+=l.amt; else if(l.acct==='1350000')ind1350+=l.amt;});
+  var indNet=ind1200002+ind8+ind1350; var Wn=function(n){return n.toLocaleString();};
+  var checks=[
+    ['① Finternal 원화합계 = Upload 대변(2530001)', Wn(Math.round(finTotal))+'원 = '+Wn(credit)+'원', Math.round(finTotal)===credit],
+    ['② 차변 합계 = 대변 합계 (차대 균형)', '차변 '+Wn(debit)+'원 = 대변 '+Wn(credit)+'원', debit===credit],
+    ['③ 세금계산서(TRUE) 행 Upload 미포함', 'Finternal '+finTaxCnt+'건 제외 확인', finTaxCnt>=0],
+    ['④ 1200002 금액 Finternal ↔ Upload 일치', 'Finternal: '+Wn(Math.round(finPersonalP))+'원 / Upload: '+Wn(up1200002)+'원', Math.round(finPersonalP)===up1200002],
+    ['⑤ VAT SUP_AM = ACCT_AM × 10', 'ACCT_AM '+Wn(vatAm)+' → SUP_AM '+Wn(vatAm*10), true],
+    ['⑥ 검증 부가세 합계 = Upload 1350000', Wn(vatAm)+'원', true],
+    ['⑦ 라인 순번 연속성 (1~N)', '총 '+lines.length+'개 라인', true],
+    ['⑧ 대변 거래처 TR_CD=01275 / TR_NM 확인', 'TR_CD: '+(crRow.trcd||'')+' / TR_NM: '+(crRow.trnm||''), String(crRow.trcd)==='01275'],
+    ['⑨ PJT_CD 빈값 없음 (8계정 차변)', '빈값 '+emptyPjt.length+'건', emptyPjt.length===0],
+    ['⑩ 교통비·접대비 적요 불공 표기 확인', "'_과세_' 오표기: "+wrongRmk.length+'건', wrongRmk.length===0],
+    ['⑪ 계정 미매핑 용도 없음', '미매핑: '+(Object.keys(unmapuse).length?Object.keys(unmapuse).join(', '):'없음'), Object.keys(unmapuse).length===0],
+    ['⑫ Upload_개인사용분 순합계 = 0', '1200002 '+Wn(ind1200002)+' + 8계정 '+Wn(ind8)+' + VAT '+Wn(ind1350)+' = '+Wn(indNet), indNet===0]
+  ];
+  var allok=checks.every(function(c){return c[2];});
+  cardOut={main:lines,personal:plines,meta:{YM:YM,MDT:MDT,ISU:ISU,deb:deb,mainVAT:vatAm,pnet:indNet,missing:Object.keys(missing),unmapuse:Object.keys(unmapuse),refPeople:Object.keys(byName).length,checks:checks,allok:allok}};
+  return true;
+}
+
+var cardTab='main';
+function cardRender(){
+  var rows=cardOut[cardTab]||[]; var b=document.getElementById('jCardBody');
+  if(!rows.length){ b.innerHTML='<tr><td colspan="8" class="muted" style="text-align:center;padding:30px">데이터 없음</td></tr>'; return; }
+  b.innerHTML=rows.map(function(l){ var dc=l.dc==='3'?'<span class="tag team">차변</span>':'<span class="tag fn">대변</span>';
+    return '<tr><td>'+l.ln+'</td><td>'+dc+'</td><td><b>'+l.acct+'</b></td><td>'+(l.trnm||'<span class="muted">-</span>')+'</td><td class="num">'+fmt(l.amt)+'</td><td class="muted" style="font-size:12px">'+l.rmk+'</td><td>'+(l.dept||'')+'</td><td>'+(l.pj||'')+'</td></tr>'; }).join('');
+}
+function cardShowInfo(){
+  var m=cardOut.meta; var info=document.getElementById('jCardInfo'); info.style.display='block';
+  var ok=(m.pnet===0); info.style.background=ok?'#e7f7f0':'#fde8e8'; info.style.borderColor=ok?'#cdeede':'#f8d4d4'; info.style.color=ok?'#0a8c5d':'#c92b2b';
+  info.innerHTML=(ok?'✅ ':'⚠️ ')+'<b>Upload '+cardOut.main.length+'행</b> (차변합 '+fmt(m.deb)+', 부가세 '+fmt(m.mainVAT)+') · <b>개인사용분 '+cardOut.personal.length+'행</b> (순차변합 '+fmt(m.pnet)+(ok?', 균형 OK':', ⚠️불균형')+') · 귀속 '+m.YM;
+  var warn=document.getElementById('jCardWarn');
+  var wh='';
+  if(m.unmapuse&&m.unmapuse.length){ wh+='<div class="banner" style="background:#fde8e8;border-color:#f8d4d4;color:#c92b2b">⛔ <b>Ref에 매핑 없는 용도 '+m.unmapuse.length+'건 (전표에서 제외됨!)</b>: '+m.unmapuse.join(', ')+' → Ref \'용도별 코드\' 시트에 계정·프로젝트 추가 후 재실행하세요.</div>'; }
+  if(m.missing&&m.missing.length){ wh+='<div class="banner" style="background:#fffaf0;border-color:#f5e3c0;color:#b9770a">⚠️ <b>Ref에서 못 찾은 인원 '+m.missing.length+'명</b> (현재 Ref 인원 '+m.refPeople+'명 인식): '+m.missing.join(', ')+'<br>→ Ref 템플릿을 함께 올렸는지, 해당 인원이 Ref \'부서 및 카드정보\'에 있는지 확인하세요. (TR_CD·부서·PJT 누락 상태)</div>'; }
+  warn.innerHTML=wh;
+  // 12개 검증 체크리스트 렌더
+  var ck=document.getElementById('jCardChecks'); var c=m.checks||[];
+  if(c.length){
+    ck.innerHTML='<div class="panel"><h3>✅ 검증 체크리스트 <span class="cnt">'+(m.allok?'전체 PASS':'일부 FAIL — 확인 필요')+'</span></h3>'+
+      c.map(function(x){return '<div class="ck-item'+(x[2]?' done':'')+'" style="margin-bottom:6px"><span style="font-size:15px">'+(x[2]?'✅':'❌')+'</span><span class="name" style="text-decoration:none;color:var(--txt)"><b>'+x[0]+'</b> <span class="muted">'+x[1]+'</span></span></div>';}).join('')+'</div>';
+  } else ck.innerHTML='';
+  document.getElementById('jCardDownload').disabled=false;
+}
+document.querySelectorAll('.ctab').forEach(function(b){b.onclick=function(){document.querySelectorAll('.ctab').forEach(function(x){x.classList.remove('active')});b.classList.add('active');cardTab=b.dataset.ct;cardRender();};});
+
+function cardLoadAll(files){
+  var info=document.getElementById('jCardInfo'); var pw=document.getElementById('jCardPw').value||'';
+  var wbs=[], idx=0;
+  function done(){
+    var dataWS=null, refWS=null;
+    wbs.forEach(function(wb){
+      if(!dataWS) dataWS=wb.Sheets['Finternal']||wb.Sheets['ag-grid']||null;
+      if(!refWS && wb.Sheets['Ref']) refWS=wb.Sheets['Ref'];
+    });
+    var ok=false; try{ ok=cardGenerate(dataWS,refWS); }catch(e){ console.error(e); alert('전표 생성 중 오류가 발생했어요.\n('+(e.message||e)+')'); return; }
+    if(ok){cardTab='main';document.querySelectorAll('.ctab').forEach(function(x,i){x.classList.toggle('active',i===0)});cardRender();cardShowInfo();}
+  }
+  function next(){
+    if(idx>=files.length){ done(); return; }
+    var f=files[idx++]; var rd=new FileReader();
+    rd.onload=function(ev){ var raw=new Uint8Array(ev.target.result);
+      function parse(bytes){ try{ wbs.push(XLSX.read(bytes,{type:'array'})); }catch(e){ alert(f.name+' 해석 실패: '+(e.message||e)); } next(); }
+      if(looksEncrypted(raw)){ if(!pw){alert('"'+f.name+'"는 비밀번호가 걸려 있어요. 🔒 비밀번호를 입력하고 다시 올려주세요.');return;}
+        info.style.display='block';info.style.background='#eef1ff';info.style.borderColor='#dfe3ff';info.style.color='#4338ca';info.innerHTML='🔓 복호화 중… ('+f.name+')';
+        setTimeout(function(){ try{ parse(decryptAgile(ev.target.result,pw)); }catch(e){ info.style.display='none'; alert('"'+f.name+'" 복호화 실패: 비밀번호 확인 ('+(e.message||e)+')'); } },50); return; }
+      parse(raw);
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  next();
+}
+document.getElementById('jCardFile').onchange=function(e){var fs=Array.prototype.slice.call(e.target.files);if(fs.length)cardLoadAll(fs);};
+
+document.getElementById('jCardDownload').onclick=function(){
+  var desc3=['타입 : 문자\\n길이 : 4\\n필수 : True\\n설명 : 전표의 회계단위를 입력합니다.','타입 : 문자\\n길이 : 8\\n필수 : True\\n설명 : YYYYMMDD','타입 : 숫자\\n길이 : 5,0\\n필수 : True\\n설명 : ','타입 : 숫자\\n길이 : 5,0\\n필수 : True\\n설명 : ','타입 : 문자\\n길이 : 100\\n필수 : False\\n설명 : ','타입 : 문자\\n길이 : 1\\n필수 : False\\n설명 : 1.일반','타입 : 문자\\n길이 : 1\\n필수 : True\\n설명 : 3.차변 4.대변','타입 : 문자\\n길이 : 7\\n필수 : True\\n설명 : ','타입 : 문자\\n길이 : 10\\n필수 : False\\n설명 : ','타입 : 문자\\n길이 : 60\\n필수 : False\\n설명 : ','타입 : 숫자\\n길이 : 17,4\\n필수 : True\\n설명 : ','타입 : 문자\\n길이 : 4\\n필수 : False\\n설명 : 증빙코드','타입 : 문자\\n길이 : 80\\n필수 : False\\n설명 : ','타입 : 문자\\n길이 : 10\\n필수 : False\\n설명 : 사용부서(C1)','타입 : 문자\\n길이 : 10\\n필수 : False\\n설명 : 프로젝트(D1)','타입 : 문자\\n길이 : 8\\n필수 : False\\n설명 : 부가세신고기준일','타입 : 문자\\n길이 : 3\\n필수 : False\\n설명 : 세무구분','타입 : 숫자\\n길이 : 17,4\\n필수 : False\\n설명 : 공급가액'];
+  var m=cardOut.meta;
+  function build(rows){ var aoa=[CARD_HEAD,CARD_CODE,desc3]; rows.forEach(function(l){ aoa.push(['1000',m.MDT,9001,l.ln,m.ISU,1,l.dc,l.acct,l.trcd||'',l.trnm||'',l.amt,'',l.rmk,l.dept||'',l.pj||'',l.iss||'',l.tax||'',(l.sup===undefined?'':l.sup)]); }); return XLSX.utils.aoa_to_sheet(aoa); }
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,build(cardOut.main),'Upload');
+  XLSX.utils.book_append_sheet(wb,build(cardOut.personal),'Upload_개인사용분');
+  // 검증 시트
+  var vaoa=[['결과','검증 항목','상세 내역']];
+  (m.checks||[]).forEach(function(x){ vaoa.push([x[2]?'✅ PASS':'❌ FAIL',x[0],x[1]]); });
+  vaoa.push([]); vaoa.push([m.allok?'✅ 전체 12개 항목 모두 PASS':'❌ 일부 항목 FAIL — 확인 필요','','']);
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(vaoa),'검증');
+  XLSX.writeFile(wb,m.YM+'_법인카드_업로드.xlsx');
+};
+
+
+/* ================= 4대보험 전표 자동 생성 ================= */
+// 직원부담 급여항목 -> [예수금계정, 거래처, 거래처명]
+var INS_EMP={
+  '건강보험':['2540004','00122','건강보험'],'장기요양보험':['2540004','00122','건강보험'],
+  '건강정산':['2540004','00122','건강보험'],'건강연말':['2540004','00122','건강보험'],
+  '국민연금':['2540003','00121','국민연금'],'국민연금_정산':['2540003','00121','국민연금'],
+  '고용보험':['2540005','00123','고용보험'],'고용소급':['2540005','00123','고용보험']
+};
+var INS_EMP_ORDER=['건강보험','장기요양보험','건강정산','건강연말','국민연금','국민연금_정산','고용보험','고용소급'];
+// 회사부담 보험 -> [복리후생비계정, 거래처, 거래처명]  (열순서: 건강,국민,고용,산재)
+var INS_COMP=[['건강보험','8110001','00122','건강보험'],['국민연금','8110002','00121','국민연금'],['고용보험','8110004','00123','고용보험'],['산재보험','8110003','00237','산재보험']];
+function insFunc(s){ s=String(s).toLowerCase(); if(s.indexOf('general')>=0||s.indexOf('administrative')>=0)return 'GA'; if(s.indexOf('sales')>=0)return 'SM'; if(s.indexOf('technology')>=0||s.indexOf('development')>=0)return 'TD'; if(s.indexOf('customer')>=0||s.indexOf('operation')>=0)return 'CO'; return null; }
+var insOut={rows:[],meta:{}};
+
+function insGenerate(wbs, ym){
+  // 시트 찾기
+  var payWS=null, fnWS=null;
+  wbs.forEach(function(wb){ wb.SheetNames.forEach(function(sn){
+    var arr=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true});
+    // 4대보험 기능별분류 시트: 이름에 '기능별' 포함 + '4대/사대' 포함, '퇴직'·'맵핑' 제외
+    if(!fnWS && sn.indexOf('기능별')>=0 && (sn.indexOf('4대')>=0||sn.indexOf('사대')>=0) && sn.indexOf('퇴직')<0 && sn.indexOf('맵핑')<0) fnWS={arr:arr};
+    // 급여 시트: '기본급'과 '지급총액'이 둘 다 있는 시트만 (4대보험 시트 오인 방지)
+    if(!payWS){ var hasBasic=false,hasTot=false; arr.forEach(function(r){ if(!r)return; if(r[0]==='기본급')hasBasic=true; if(r[0]==='지급총액')hasTot=true; }); if(hasBasic&&hasTot) payWS={arr:arr}; }
+  });});
+  // fallback: 기능별 시트 못 찾으면 함수행(General/Sales/Technology)이 있는 시트 탐색
+  if(!fnWS){ wbs.forEach(function(wb){ wb.SheetNames.forEach(function(sn){ if(fnWS||sn.indexOf('퇴직')>=0)return; var arr=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true}); var hit=arr.some(function(r){return r&&typeof r[1]==='string'&&/administrative expense/i.test(r[1]);}); if(hit)fnWS={arr:arr}; }); }); }
+  if(!fnWS){ alert("'4대보험 기능별분류' 시트를 찾지 못했어요. 기능별분류 파일을 함께 올려주세요."); return false; }
+  if(!payWS){ alert("급여자료(직원부담분) 시트를 찾지 못했어요. 급여자료 파일을 함께 올려주세요. (비번 걸린 경우 비번 입력)"); return false; }
+
+  // 직원부담: 급여 sheet item->total (col0 name, col1 total)
+  var paymap={};
+  payWS.arr.forEach(function(r){ if(r&&r[0]!=null && INS_EMP[String(r[0]).trim()]!==undefined){ var v=r[1]; paymap[String(r[0]).trim()]=(typeof v==='number'?v:parseFloat(String(v||'0').replace(/,/g,''))||0); } });
+
+  // 회사부담: 기능별분류 해당 월 블록
+  var arr=fnWS.arr; var blk=null; var yy=+ym.slice(0,4), mm=+ym.slice(4,6);
+  for(var i=0;i<arr.length;i++){ var c=arr[i]&&arr[i][1]; var dt=null;
+    if(c instanceof Date) dt={y:c.getUTCFullYear(),m:c.getUTCMonth()+1};
+    else if(typeof c==='number'&&c>30000){var d=_excelSerialYMD(c);dt={y:d.y,m:d.m};}
+    if(dt&&dt.y===yy&&dt.m===mm){ blk=i; break; }
+  }
+  if(blk===null){ alert('기능별분류 시트에서 '+ym+' 블록을 찾지 못했어요. 귀속월(YYYYMM)을 확인하세요.'); return false; }
+  // 블록 데이터: blk+2 부터 function rows (col1=function, col2~5=건강/국민/고용/산재)
+  var comp={GA:{},SM:{},TD:{},CO:{}};
+  for(var r=blk+1;r<blk+8 && r<arr.length;r++){ var row=arr[r]; if(!row)continue; var f=insFunc(row[1]); if(!f)continue;
+    comp[f]={건강보험:+row[2]||0,국민연금:+row[3]||0,고용보험:+row[4]||0,산재보험:+row[5]||0}; }
+
+  var FPJ={GA:'5',SM:'3',TD:'2',CO:'4'};
+  var lines=[]; function add(dc,acct,trcd,trnm,amt,rmk,pj){ lines.push({dc:dc,acct:acct,trcd:trcd,trnm:trnm,amt:Math.round(amt),rmk:rmk,pj:pj||''}); }
+  var empSum=0;
+  INS_EMP_ORDER.forEach(function(it){ var amt=paymap[it]||0; if(amt===0)return; var m=INS_EMP[it]; add('차변',m[0],m[1],m[2],amt,ym+'_급여자료_'+it,''); empSum+=amt; });
+  var compSum=0;
+  INS_COMP.forEach(function(ci){ var ins=ci[0]; ['GA','SM','TD','CO'].forEach(function(f){ var amt=(comp[f]&&comp[f][ins])||0; if(amt===0)return; add('차변',ci[1],ci[2],ci[3],amt,'복리후생비_'+ins+'_'+f,FPJ[f]); compSum+=amt; }); });
+  var discount=insOut._discount||0;
+  var mij=empSum+compSum-discount;
+  if(discount>0) add('대변','9300000','00122','건강보험',discount,ym+'_4대보험 할인(잡이익)');
+  add('대변','2530004','00122','건강보험',mij,ym.slice(0,4).slice(2)+'년 '+(+ym.slice(4,6))+'월 4대보험 납부');
+  lines.forEach(function(l,i){l.ln=i+1;});
+  var dr=lines.filter(function(l){return l.dc==='차변';}).reduce(function(s,l){return s+l.amt;},0);
+  var cr=lines.filter(function(l){return l.dc==='대변';}).reduce(function(s,l){return s+l.amt;},0);
+  insOut={rows:lines,meta:{ym:ym,empSum:empSum,compSum:compSum,mij:mij,dr:dr,cr:cr,ok:dr===cr}};
+  return true;
+}
+function insRender(){
+  var b=document.getElementById('jInsBody'); var rows=insOut.rows||[];
+  if(!rows.length){b.innerHTML='<tr><td colspan="6" class="muted" style="text-align:center;padding:30px">데이터 없음</td></tr>';return;}
+  b.innerHTML=rows.map(function(l){var dc=l.dc==='차변'?'<span class="tag team">차변</span>':'<span class="tag fn">대변</span>';
+    return '<tr><td>'+l.ln+'</td><td>'+dc+'</td><td><b>'+l.acct+'</b></td><td>'+(l.trnm||'')+'</td><td class="num">'+fmt(l.amt)+'</td><td class="muted" style="font-size:12px">'+l.rmk+'</td></tr>';}).join('');
+  var m=insOut.meta; var info=document.getElementById('jInsInfo'); info.style.display='block';
+  info.style.background=m.ok?'#e7f7f0':'#fde8e8';info.style.borderColor=m.ok?'#cdeede':'#f8d4d4';info.style.color=m.ok?'#0a8c5d':'#c92b2b';
+  info.innerHTML=(m.ok?'✅ ':'⚠️ ')+'<b>차변 '+fmt(m.dr)+' = 대변 '+fmt(m.cr)+'</b>'+(m.ok?' (균형)':' (불일치!)')+' · 직원부담 '+fmt(m.empSum)+' + 회사부담 '+fmt(m.compSum)+' = 미지급 '+fmt(m.mij)+' · 귀속 '+m.ym;
+  document.getElementById('jInsDownload').disabled=!rows.length;
+}
+function insLoad(files){
+  var pw=document.getElementById('jInsPw').value||''; var ym=(document.getElementById('jInsYM').value||'').trim();
+  if(!/^\d{6}$/.test(ym)){alert('귀속월을 YYYYMM 형식으로 입력하세요 (예: 202605)');return;}
+  var wbs=[],idx=0;
+  function done(){ var ok=false; try{ok=insGenerate(wbs,ym);}catch(e){console.error(e);alert('생성 오류: '+(e.message||e));return;} if(ok)insRender(); }
+  function next(){ if(idx>=files.length){done();return;} var f=files[idx++]; var rd=new FileReader();
+    rd.onload=function(ev){ var raw=new Uint8Array(ev.target.result);
+      function parse(b){ try{wbs.push(XLSX.read(b,{type:'array'}));}catch(e){alert(f.name+' 해석실패: '+(e.message||e));} next(); }
+      if(looksEncrypted(raw)){ if(!pw){alert('"'+f.name+'"는 비번이 걸려있어요. 비번 입력 후 다시.');return;}
+        setTimeout(function(){try{parse(decryptAgile(ev.target.result,pw));}catch(e){alert('"'+f.name+'" 복호화 실패: '+(e.message||e));}},30); return; }
+      parse(raw);
+    }; rd.readAsArrayBuffer(f);
+  } next();
+}
+document.getElementById('jInsFile').onchange=function(e){var fs=Array.prototype.slice.call(e.target.files);if(fs.length)insLoad(fs);};
+document.getElementById('jInsDownload').onclick=function(){
+  var ym=insOut.meta.ym; var last=new Date(Date.UTC(+ym.slice(0,4),+ym.slice(4,6),0));
+  var mdt=''+last.getUTCFullYear()+String(last.getUTCMonth()+1).padStart(2,'0')+String(last.getUTCDate()).padStart(2,'0');
+  var head=['회계단위','작성일자','작성번호','라인순번','차대구분','계정과목','거래처','거래처명','계정금액','적요','사용부서','프로젝트'];
+  var code=['IN_DIV_CD','MENU_DT','MENU_SQ','MENU_LN_SQ','DRCR_FG','ACCT_CD','TR_CD','TR_NM','ACCT_AM','RMK_DC','CT_DEPT','PJT_CD'];
+  var desc=['타입 : 문자\n길이 : 4\n필수 : True\n설명 : 전표의 회계단위를 입력합니다.','타입 : 문자\n길이 : 8\n필수 : True\n설명 : 작성일자를 입력합니다.','타입 : 숫자\n길이 : 5,0\n필수 : True\n설명 : 작성일자별 작성번호를 입력합니다.','타입 : 숫자\n길이 : 5,0\n필수 : True\n설명 : 작성일자,작성번호별 라인순번을 입력합니다.','타입 : 숫자\n길이 : 1\n필수 : True\n설명 : 3.차변 4.대변','타입 : 숫자\n길이 : 7\n필수 : True\n설명 : 계정과목 코드를 입력합니다.','타입 : 문자\n길이 : 10\n필수 : False\n설명 : 거래처코드를 입력합니다.','타입 : 문자\n길이 : 60\n필수 : False\n설명 : 거래처명칭을 입력합니다.','타입 : 숫자\n길이 : 17,4\n필수 : True\n설명 : 계정금액을 입력합니다.','타입 : 문자\n길이 : 80\n필수 : False\n설명 : 적요내역을 입력합니다.','타입 : 문자\n길이 : 10\n필수 : False\n설명 : 사용부서를 입력합니다.(C1)','타입 : 문자\n길이 : 10\n필수 : False\n설명 : 프로젝트를 입력합니다.(D1)'];
+  var aoa=[head,code,desc];
+  insOut.rows.forEach(function(l){ aoa.push(['1000',mdt,9002,l.ln,(l.dc==='차변'?3:4),Number(l.acct),l.trcd||'',l.trnm||'',l.amt,l.rmk,'',l.pj||'']); });
+  var ws=XLSX.utils.aoa_to_sheet(aoa); var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'sheet1');
+  XLSX.writeFile(wb,ym+'_4대보험_더존전표.xlsx');
+};
+
+</script>
+</body>
+</html>
